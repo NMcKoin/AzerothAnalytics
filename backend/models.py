@@ -10,3 +10,15 @@ class Item(Base):
     name = Column(String, unique=True, index=True)
 
     current_price = Column(Integer)
+
+
+class PriceHistory(Base):
+    __tablename__ = "price_history"
+
+    id = Column(Integer, primary_key=True)
+
+    item_name = Column(String)
+
+    day = Column(Integer)
+
+    price = Column(Integer)

@@ -1,22 +1,66 @@
-from database import SessionLocal, engine
-from models import Item
-from database import Base
+from database import SessionLocal, engine, Base
+from models import Item, PriceHistory
 
 Base.metadata.create_all(bind=engine)
 
 db = SessionLocal()
 
-items = [
-    Item(name="Stalwart Helmet", current_price=120),
-    Item(name="Titan Ore", current_price=80),
-    Item(name="Storm Dust", current_price=35)
+# Item 1
+
+db.add(
+    Item(
+        name="Stalwart Helmet",
+        current_price=120
+    )
+)
+
+stalwart_history = [
+    90,
+    95,
+    98,
+    102,
+    108,
+    112,
+    120
 ]
 
-for item in items:
-    existing = db.query(Item).filter(Item.name == item.name).first()
+for day, price in enumerate(stalwart_history, start=1):
+    db.add(
+        PriceHistory(
+            item_name="Stalwart Helmet",
+            day=day,
+            price=price
+        )
+    )
 
-    if not existing:
-        db.add(item)
+
+# Item 2
+
+db.add(
+    Item(
+        name="Titan Bangle",
+        current_price=260
+    )
+)
+
+titan_history = [
+    210,
+    220,
+    225,
+    235,
+    240,
+    250,
+    260
+]
+
+for day, price in enumerate(titan_history, start=1):
+    db.add(
+        PriceHistory(
+            item_name="Titan Bangle",
+            day=day,
+            price=price
+        )
+    )
 
 db.commit()
 
