@@ -1,7 +1,7 @@
 from sqlalchemy import Column, Integer, String
 from database import Base
 
-
+# Stores current item info displayed in app
 class Item(Base):
     __tablename__ = "items"
 
@@ -11,7 +11,7 @@ class Item(Base):
 
     current_price = Column(Integer)
 
-
+# Stores historical pricing data used for charting and prediction
 class PriceHistory(Base):
     __tablename__ = "price_history"
 

@@ -1,5 +1,8 @@
+// React state management
 import { useState } from "react";
+// Handles HTTP requests to the backend
 import axios from "axios";
+// Component library for rendering charts
 import {
   LineChart,
   Line,
@@ -10,29 +13,48 @@ import {
 } from "recharts";
 
 function App() {
+  // Stores user input for item search
   const [searchTerm, setSearchTerm] = useState("");
+  // Stores selected item data retrieved from the backend
   const [item, setItem] = useState(null);
+  // Stores search errors and status messages
   const [message, setMessage] = useState("");
+  // Stores historical price data for charting
   const [history, setHistory] = useState([]);
+  // Stores predicted price data for the searched item
+  const [prediction, setPrediction] =
+    useState(null);
 
+  // Executes when the user clicks the search button
   const handleSearch = async () => {
     try {
+      // Fetches item data from the backend based on the search term
       const response = await axios.get(
         `http://127.0.0.1:8000/search/${searchTerm}`
       );
 
+      // Handle item not found or other messages from the backend
       if (response.data.message) {
         setMessage(response.data.message);
         setItem(null);
-      } else {
+      }
+      // If the item is found, update the state with the item data
+      else {
         setItem(response.data);
         setMessage("");
-
+        // Fetch historical price data for the item
         const historyResponse = await axios.get(
           `http://127.0.0.1:8000/history/${searchTerm}`
         );
 
         setHistory(historyResponse.data);
+
+        // Fetch predicted price data for the item
+        const predictionResponse = await axios.get(
+          `http://127.0.0.1:8000/prediction/${searchTerm}`
+        );
+
+        setPrediction(predictionResponse.data);
       }
     } catch (error) {
       console.error(error);
@@ -45,6 +67,7 @@ function App() {
     <div style={{ padding: "2rem" }}>
       <h1>Azeroth Analytics</h1>
 
+      {/* User search controls */}
       <input
         type="text"
         placeholder="Search Item"
@@ -56,10 +79,12 @@ function App() {
         Search
       </button>
 
+      {/* Status messages */}
       {message && (
         <p>{message}</p>
       )}
 
+      {/* Selected item information */}
       {item && (
         <div
           style={{
@@ -74,6 +99,7 @@ function App() {
         </div>
       )}
 
+      {/* Historical pricing visualization */}
       {history.length > 0 && (
         <div style={{ marginTop: "2rem" }}>
           <h2>Price History</h2>
@@ -93,6 +119,14 @@ function App() {
               stroke="#D4AF37"
             />
           </LineChart>
+        </div>
+      )}
+
+      {/* generated price forecast */}
+      {prediction && (
+        <div style={{ marginTop: "2rem" }}>
+          <h2>Predicted Price</h2>
+          <p>{prediction.predicted_price}g</p>
         </div>
       )}
     </div>

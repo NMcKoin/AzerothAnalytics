@@ -1,8 +1,10 @@
 from database import SessionLocal, engine, Base
 from models import Item, PriceHistory
 
+# Create the database tables if they don't exist
 Base.metadata.create_all(bind=engine)
 
+# Create a new database session
 db = SessionLocal()
 
 # Item 1
@@ -62,6 +64,8 @@ for day, price in enumerate(titan_history, start=1):
         )
     )
 
+
+# commit all records to SQLite database
 db.commit()
 
 print("Database populated.")

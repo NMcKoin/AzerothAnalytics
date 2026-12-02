@@ -1,14 +1,18 @@
 from fastapi import FastAPI
 from sqlalchemy.orm import Session
 from fastapi.middleware.cors import CORSMiddleware
+from sklearn.linear_model import LinearRegression
+import numpy as np
 
 from database import SessionLocal, engine, Base
 from models import Item, PriceHistory
 
+# Create database tables if they don't exist
 Base.metadata.create_all(bind=engine)
-
+#initialize FastAPI app
 app = FastAPI()
 
+# CORS middleware configuration
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
@@ -18,12 +22,12 @@ app.add_middleware(
 )
 
 
-
+# Verify backend is running
 @app.get("/")
 def root():
     return {"status": "Azeroth Analytics Running"}
 
-
+# Get all items currently in the database
 @app.get("/items")
 def get_items():
 
@@ -46,6 +50,7 @@ def get_items():
 
     return results
 
+# Search for an item by name (case-insensitive)
 @app.get("/search/{item_name}")
 def search_item(item_name: str):
 
@@ -68,6 +73,7 @@ def search_item(item_name: str):
 
     return {"message": "Item not found"}
 
+# Get the price history for a specific item by name
 @app.get("/history/{item_name}")
 def get_history(item_name: str):
 
@@ -92,3 +98,52 @@ def get_history(item_name: str):
         }
         for row in history
     ]
+
+# Predict the next day's price for a specific item by name using linear regression
+@app.get("/prediction/{item_name}")
+def predict_price(item_name: str):
+
+    db = SessionLocal()
+    # Get the price history for the specified item
+    history = (
+        db.query(PriceHistory)
+        .filter(
+            PriceHistory.item_name.ilike(
+                f"%{item_name}%"
+            )
+        )
+        .order_by(PriceHistory.day)
+        .all()
+    )
+
+    db.close()
+
+    # Model requires at least 2 data points to make a prediction
+    if len(history) < 2:
+        return {
+            "message": "Not enough data"
+        }
+    # Day values become input features
+    x = np.array(
+        [row.day for row in history]
+    ).reshape(-1, 1)
+    # Price values become target outputs
+    y = np.array(
+        [row.price for row in history]
+    )
+    
+    # create and train linear regression model
+    model = LinearRegression()
+
+    model.fit(x, y)
+
+    next_day = np.array([[len(history) + 1]])
+
+    prediction = model.predict(next_day)
+
+    # return the predicted price rounded to 2 decimal places
+    return {
+        "predicted_price": round(
+            float(prediction[0]), 2
+        )
+    }
