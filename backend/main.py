@@ -1,3 +1,6 @@
+
+# Initialize FastAPI app = uvicorn main:app --reload
+# Initialize React app = npm run dev
 from fastapi import FastAPI
 from sqlalchemy.orm import Session
 from fastapi.middleware.cors import CORSMiddleware
@@ -99,11 +102,12 @@ def get_history(item_name: str):
         for row in history
     ]
 
-# Predict the next day's price for a specific item by name using linear regression
+# Predict future prices for a specific item using linear regression
 @app.get("/prediction/{item_name}")
 def predict_price(item_name: str):
 
     db = SessionLocal()
+
     # Get the price history for the specified item
     history = (
         db.query(PriceHistory)
@@ -118,32 +122,54 @@ def predict_price(item_name: str):
 
     db.close()
 
-    # Model requires at least 2 data points to make a prediction
+    # Model requires at least 2 data points to make predictions
     if len(history) < 2:
         return {
             "message": "Not enough data"
         }
+
     # Day values become input features
     x = np.array(
         [row.day for row in history]
     ).reshape(-1, 1)
+
     # Price values become target outputs
     y = np.array(
         [row.price for row in history]
     )
-    
-    # create and train linear regression model
+
+    # Create and train linear regression model
     model = LinearRegression()
 
     model.fit(x, y)
 
-    next_day = np.array([[len(history) + 1]])
+    # Store future prediction results
+    forecast = []
 
-    prediction = model.predict(next_day)
+    # Determine the last available day in the dataset
+    last_day = len(history)
 
-    # return the predicted price rounded to 2 decimal places
-    return {
-        "predicted_price": round(
-            float(prediction[0]), 2
+    # Generate predictions for the next 7 days
+    for day in range(
+        last_day + 1,
+        last_day + 8
+    ):
+
+        prediction = model.predict(
+            np.array([[day]])
         )
+
+        forecast.append(
+            {
+                "day": day,
+                "price": round(
+                    float(prediction[0]),
+                    2
+                )
+            }
+        )
+
+    # Return forecasted prices to the frontend
+    return {
+        "forecast": forecast
     }
