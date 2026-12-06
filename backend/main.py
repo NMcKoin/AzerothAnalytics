@@ -9,6 +9,7 @@ import numpy as np
 
 from database import SessionLocal, engine, Base
 from models import Item, PriceHistory
+from blizzard import get_item
 
 # Create database tables if they don't exist
 Base.metadata.create_all(bind=engine)
@@ -173,3 +174,10 @@ def predict_price(item_name: str):
     return {
         "forecast": forecast
     }
+
+@app.get("/blizzard/{item_id}")
+def blizzard_item(item_id: int):
+
+    #debugging statement to check if the item data is being retrieved correctly
+    print(f"Request received: {item_id}")
+    return get_item(item_id)
