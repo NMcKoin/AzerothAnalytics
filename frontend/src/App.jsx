@@ -28,6 +28,9 @@ function App() {
   // Combines historical and forecasted data into a
   // single dataset for visualization
   const chartData = [];
+  // Stores Blizzard API search results
+  const [blizzardResults, setBlizzardResults] =
+    useState([]);
 
   // Add historical prices to the chart
   history.forEach((point) => {
@@ -46,6 +49,24 @@ function App() {
       forecast: point.price
     });
   });
+
+  // Function to search for items using the Blizzard API
+  const searchBlizzard = async () => {
+
+    try {
+
+      const response = await axios.get(
+        `http://127.0.0.1:8000/blizzard/search/${searchTerm}`
+      );
+
+      setBlizzardResults(response.data);
+
+    } catch (error) {
+
+      console.error(error);
+
+    }
+  };
 
   const handleSearch = async () => {
     try {
@@ -90,6 +111,10 @@ function App() {
 
       <button onClick={handleSearch}>
         Search
+      </button>
+
+      <button onClick={searchBlizzard}>
+        Search Blizzard
       </button>
 
       {/* Status messages */}
@@ -171,6 +196,39 @@ function App() {
           </LineChart>
 
         </div>
+      )}
+
+      {blizzardResults.length > 0 && (
+
+        <div style={{ marginTop: "2rem" }}>
+
+          <h2>Blizzard Results</h2>
+
+          {blizzardResults.map((item) => (
+
+            <div
+              key={item.id}
+              style={{
+                border: "1px solid gray",
+                padding: "1rem",
+                marginBottom: "1rem"
+              }}
+            >
+
+              <h3>{item.name}</h3>
+
+              <p>ID: {item.id}</p>
+
+              <p>Level: {item.level}</p>
+
+              <p>Quality: {item.quality}</p>
+
+            </div>
+
+          ))}
+
+        </div>
+
       )}
     </div>
   );

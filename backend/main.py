@@ -6,10 +6,11 @@ from sqlalchemy.orm import Session
 from fastapi.middleware.cors import CORSMiddleware
 from sklearn.linear_model import LinearRegression
 import numpy as np
+from datetime import datetime
 
 from database import SessionLocal, engine, Base
-from models import Item, PriceHistory
-from blizzard import get_item
+from models import Item, PriceHistory, CommodityPrice
+from blizzard import get_item, search_items, get_commodities
 
 # Create database tables if they don't exist
 Base.metadata.create_all(bind=engine)
@@ -181,3 +182,82 @@ def blizzard_item(item_id: int):
     #debugging statement to check if the item data is being retrieved correctly
     print(f"Request received: {item_id}")
     return get_item(item_id)
+
+@app.get("/blizzard/search/{search_term}")
+def blizzard_search(search_term: str):
+
+    #debugging statement to check if the search data is being retrieved correctly
+    print(f"Request received: {search_term}")
+    return search_items(search_term)
+
+@app.get("/collect-commodities")
+def collect_commodities():
+    db = SessionLocal()
+
+    auctions = get_commodities()
+    count = 0
+
+    #limit to first 100 records during testing
+    for auction in auctions["auctions"][:100]:
+
+        snapshot = CommodityPrice(
+
+            item_id=auction["item"]["id"],
+
+            timestamp=datetime.utcnow(),
+
+            price=auction["unit_price"],
+
+            quantity=auction["quantity"]
+        )
+
+        db.add(snapshot)
+
+        count += 1
+
+    db.commit()
+
+    db.close()
+
+    return {
+        "message": "Commodity snapshot collected",
+        "records_saved": count
+    }
+
+@app.get("/commodity-count")
+def commodity_count():
+
+    db = SessionLocal()
+
+    count = db.query(
+        CommodityPrice
+    ).count()
+
+    db.close()
+
+    return {
+        "records": count
+    }
+
+@app.get("/latest-commodities")
+def latest_commodities():
+
+    db = SessionLocal()
+
+    records = (
+        db.query(CommodityPrice)
+        .limit(20)
+        .all()
+    )
+
+    db.close()
+
+    return [
+        {
+            "item_id": r.item_id,
+            "price": r.price,
+            "quantity": r.quantity,
+            "timestamp": r.timestamp
+        }
+        for r in records
+    ]
