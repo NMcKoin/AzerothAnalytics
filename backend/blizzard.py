@@ -98,6 +98,23 @@ def get_commodities():
 
     return response.json()
 
+def get_item_name(item_id):
+
+    token = get_access_token()
+
+    response = requests.get(
+        f"https://us.api.blizzard.com/data/wow/item/{item_id}",
+        headers={
+            "Authorization": f"Bearer {token}"
+        },
+        params={
+            "namespace": "static-us",
+            "locale": "en_US"
+        }
+    )
+
+    return response.json()
+
 
 # debugging statement to check if the access token is being retrieved correctly
 if __name__ == "__main__":

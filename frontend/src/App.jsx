@@ -12,8 +12,13 @@ import {
   Tooltip,
   Legend
 } from "recharts";
+// React Router for navigation and routing
+import { useNavigate } from "react-router-dom";
 
 function App() {
+  // React Router's navigation hook for programmatic navigation
+  const navigate =
+    useNavigate();
   // Stores user input for item search
   const [searchTerm, setSearchTerm] = useState("");
   // Stores selected item data retrieved from the backend
@@ -31,6 +36,48 @@ function App() {
   // Stores Blizzard API search results
   const [blizzardResults, setBlizzardResults] =
     useState([]);
+  // Stores commodity price data retrieved from the Blizzard API
+  const [commodityList, setCommodityList] = useState([]);
+  // Stores the currently selected commodity for detailed view
+  const [selectedCommodity, setSelectedCommodity] = useState(null);
+  // Stores historical price data for the selected commodity
+  const [commodityHistory, setCommodityHistory] = useState([]);
+
+
+  const loadCommodities = async () => {
+
+    const response =
+      await axios.get(
+        "http://127.0.0.1:8000/tracked-commodities"
+      );
+
+    setCommodityList(
+      response.data
+    );
+  };
+
+  const loadCommodityHistory =
+    async (itemId) => {
+
+      try {
+
+        const response =
+          await axios.get(
+            `http://127.0.0.1:8000/commodity/${itemId}`
+          )
+        console.log(response.data);
+
+        setCommodityHistory(
+          response.data
+        );
+
+      } catch (error) {
+
+        console.error(error);
+
+      }
+
+    };
 
   // Add historical prices to the chart
   history.forEach((point) => {
@@ -93,10 +140,27 @@ function App() {
     }
   };
 
+
+  // Converts commodity history into chart data
+  const commodityChartData =
+    commodityHistory.map(
+      (record) => ({
+
+        timestamp: record.timestamp,
+
+        price: record.price
+
+      })
+    );
+
+  //Terminal Debugging: Log the current state of item, history, forecast, chartData, commodityHistory, and commodityChartData
   console.log("Item:", item);
   console.log("History:", history);
   console.log("Forecast:", forecast);
   console.log("ChartData:", chartData);
+  console.log("Commodity History:", commodityHistory);
+  console.log("Commodity Chart Data:", commodityChartData);
+
   return (
     <div style={{ padding: "2rem" }}>
       <h1>Azeroth Analytics</h1>
@@ -109,13 +173,32 @@ function App() {
         onChange={(e) => setSearchTerm(e.target.value)}
       />
 
-      <button onClick={handleSearch}>
+
+      <button onClick={searchBlizzard}>
         Search
       </button>
 
-      <button onClick={searchBlizzard}>
-        Search Blizzard
+      <button onClick={loadCommodities}>
+        Load Commodities
       </button>
+
+
+
+      {commodityList.map(
+        (commodity) => (
+
+          <button
+            onClick={() =>
+              navigate(
+                `/commodity/${item.id}`
+              )
+            }
+          >
+            View Market Data
+          </button>
+
+        )
+      )}
 
       {/* Status messages */}
       {message && (
@@ -223,9 +306,57 @@ function App() {
 
               <p>Quality: {item.quality}</p>
 
+              <button onClick={() => navigate(`/commodity/${item.id}`)}>
+                View Market Data
+              </button>
+
             </div>
 
           ))}
+
+        </div>
+
+      )}
+
+      {/* Commodity history chart */}
+
+      {commodityChartData.length > 0 && (
+
+        <div
+          style={{
+            marginTop: "2rem"
+          }}
+        >
+
+          <h2>
+            Commodity Price History
+          </h2>
+
+          <LineChart
+            width={800}
+            height={400}
+            data={commodityChartData}
+          >
+
+            <CartesianGrid
+              strokeDasharray="3 3"
+            />
+
+            <XAxis
+              dataKey="timestamp"
+            />
+
+            <YAxis />
+
+            <Tooltip />
+
+            <Line
+              type="monotone"
+              dataKey="price"
+              stroke="#22C55E"
+            />
+
+          </LineChart>
 
         </div>
 

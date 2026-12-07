@@ -10,7 +10,7 @@ from datetime import datetime
 
 from database import SessionLocal, engine, Base
 from models import Item, PriceHistory, CommodityPrice
-from blizzard import get_item, search_items, get_commodities
+from blizzard import get_item, search_items, get_commodities, get_item_name
 
 # Create database tables if they don't exist
 Base.metadata.create_all(bind=engine)
@@ -261,3 +261,182 @@ def latest_commodities():
         }
         for r in records
     ]
+
+@app.get("/commodity/{item_id}")
+def get_commodity_history(item_id: int):
+
+    db = SessionLocal()
+
+    records = (
+        db.query(CommodityPrice)
+        .filter(
+            CommodityPrice.item_id == item_id
+        )
+        .order_by(
+            CommodityPrice.timestamp
+        )
+        .all()
+    )
+
+    db.close()
+
+    return [
+        {
+            "timestamp": r.timestamp,
+            "price": r.price,
+            "quantity": r.quantity
+        }
+        for r in records
+    ]
+
+# Debugging endpoint to sample commodity records
+@app.get("/sample-commodities")
+def sample_commodities():
+
+    db = SessionLocal()
+
+    records = (
+        db.query(CommodityPrice)
+        .limit(20)
+        .all()
+    )
+
+    db.close()
+
+    return [
+        {
+            "item_id": r.item_id,
+            "price": r.price,
+            "quantity": r.quantity
+        }
+        for r in records
+    ]
+
+@app.get("/item-name/{item_id}")
+def item_name(item_id: int):
+
+    data = get_item_name(item_id)
+
+    return {
+        "id": data["id"],
+        "name": data["name"]
+    }
+    
+
+@app.get("/commodity-info/{item_id}")
+def commodity_info(item_id: int):
+
+    data = get_item_name(item_id)
+
+    return {
+        "id": data["id"],
+        "name": data["name"],
+        "quality": data["quality"]["name"],
+        "level": data["level"],
+        "item_class": data["item_class"]["name"]
+    }
+
+@app.get("/tracked-commodities")
+def tracked_commodities():
+
+    db = SessionLocal()
+
+    ids = (
+        db.query(
+            CommodityPrice.item_id
+        )
+        .distinct()
+        .limit(50)
+        .all()
+    )
+
+    db.close()
+
+    results = []
+
+    for item in ids:
+
+        try:
+
+            item_data = get_item_name(
+                item.item_id
+            )
+
+            results.append(
+                {
+                    "id": item.item_id,
+                    "name": item_data["name"]
+                }
+            )
+
+        except:
+
+            pass
+
+    return results
+
+@app.get("/commodity-prediction/{item_id}")
+def commodity_prediction(item_id: int):
+
+    db = SessionLocal()
+
+    records = (
+        db.query(CommodityPrice)
+        .filter(
+            CommodityPrice.item_id == item_id
+        )
+        .order_by(
+            CommodityPrice.timestamp
+        )
+        .all()
+    )
+
+    db.close()
+
+    if len(records) < 2:
+        return {
+            "forecast": []
+        }
+
+    x = np.array(
+        range(len(records))
+    ).reshape(-1, 1)
+
+    y = np.array([
+        record.price
+        for record in records
+    ])
+
+    model = LinearRegression()
+
+    model.fit(x, y)
+
+    future_days = np.array(
+        range(
+            len(records),
+            len(records) + 7
+        )
+    ).reshape(-1, 1)
+
+    predictions = model.predict(
+        future_days
+    )
+
+    forecast = []
+
+    for i, price in enumerate(predictions):
+
+        forecast.append(
+            {
+                "sample":
+                    len(records)
+                    + i + 1,
+
+                "price":
+                    round(float(price), 2)
+            }
+        )
+
+    return {
+        "forecast": forecast
+    }
