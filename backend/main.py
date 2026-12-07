@@ -22,7 +22,8 @@ get_rulesets,
 get_forever_pvp,
 get_forever_auctions,
 get_forever_auction_house,
-get_all_forever_auctions
+get_all_forever_auctions,
+get_forever_commodities
 )
 
 # Create database tables if they don't exist
@@ -67,30 +68,6 @@ def get_items():
     db.close()
 
     return results
-
-# Search for an item by name (case-insensitive)
-@app.get("/search/{item_name}")
-def search_item(item_name: str):
-
-    db: Session = SessionLocal()
-
-    item = (
-        db.query(Item)
-        .filter(Item.name.ilike(f"%{item_name}%"))
-        .first()
-    )
-
-    db.close()
-
-    if item:
-        return {
-            "id": item.id,
-            "name": item.name,
-            "current_price": item.current_price
-        }
-
-    return {"message": "Item not found"}
-
 
 @app.get("/blizzard/{item_id}")
 def blizzard_item(item_id: int):
@@ -175,15 +152,28 @@ def collect_auctions():
     market_data = defaultdict(list)
 
     count = 0
+    unit_price_count = 0
+    buyout_count = 0
 
     for auction in auctions["auctions"]:
 
         try:
 
+            if auction.get("buyout"):
+                buyout_count += 1
+
+            if auction.get("unit_price"):
+                unit_price_count += 1
+
+            price = (
+                auction.get("buyout")
+                or auction.get("unit_price")
+            )
+
             listing = AuctionListing(
                 auction_id=auction["id"],
                 item_id=auction["item"]["id"],
-                buyout=auction.get("buyout"),
+                buyout=price,
                 quantity=auction.get(
                     "quantity",
                     1
@@ -193,13 +183,11 @@ def collect_auctions():
 
             db.add(listing)
 
-            if auction.get("buyout"):
+            if price:
 
                 market_data[
                     auction["item"]["id"]
-                ].append(
-                    auction["buyout"]
-                )
+                ].append(price)
 
             count += 1
 
@@ -209,7 +197,6 @@ def collect_auctions():
                 f"Auction Error: {e}"
             )
 
-    # SNAPSHOTS GO HERE
     for item_id, prices in market_data.items():
 
         snapshot = MarketSnapshot(
@@ -237,6 +224,7 @@ def collect_auctions():
     db.close()
 
     return {
+
         "message":
             "Forever PvP auction snapshot collected",
 
@@ -244,8 +232,16 @@ def collect_auctions():
             count,
 
         "snapshots_created":
-            len(market_data)
+            len(market_data),
+
+        "buyout_records":
+            buyout_count,
+
+        "unit_price_records":
+            unit_price_count
+
     }
+
 
 @app.get("/item-name/{item_id}")
 def item_name(item_id: int):
@@ -725,3 +721,92 @@ def market_prediction(item_id: int):
             forecast
 
     }
+
+app.get("/auction-item-count/{item_id}")
+def auction_item_count(item_id: int):
+
+    db = SessionLocal()
+
+    count = (
+        db.query(
+            AuctionListing
+        )
+        .filter(
+            AuctionListing.item_id == item_id
+        )
+        .count()
+    )
+
+    db.close()
+
+    return {
+        "item_id": item_id,
+        "count": count
+    }
+
+@app.get("/sample-auction")
+def sample_auction():
+
+    auctions = get_forever_auction_house(110)
+
+    return auctions["auctions"][:20]
+
+
+@app.get("/sample-item-record/{item_id}")
+def sample_item_record(item_id: int):
+
+    db = SessionLocal()
+
+    record = (
+        db.query(AuctionListing)
+        .filter(
+            AuctionListing.item_id == item_id
+        )
+        .first()
+    )
+
+    db.close()
+
+    if not record:
+        return {"message": "not found"}
+
+    return {
+        "auction_id": record.auction_id,
+        "item_id": record.item_id,
+        "buyout": record.buyout,
+        "quantity": record.quantity
+    }
+
+@app.get(
+    "/forever-commodities/{auction_house_id}"
+)
+def forever_commodities(
+    auction_house_id: int
+):
+
+    return get_forever_commodities(
+        auction_house_id
+    )
+
+@app.get("/debug-house/{auction_house_id}")
+def debug_house(
+    auction_house_id: int
+):
+
+    data = get_forever_auction_house(
+        auction_house_id
+    )
+
+    return {
+        "has_auctions":
+            "auctions" in data,
+
+        "has_commodities":
+            "commodities" in data,
+
+        "commodity_link":
+            data.get(
+                "commodities"
+            )
+    }
+

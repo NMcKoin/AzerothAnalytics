@@ -197,27 +197,66 @@ def get_all_forever_auctions():
             )
         )
 
-        print(house_data.keys())
+        print(
+            house_data.keys()
+        )
 
-        if "auctions" not in house_data:
+        # collect normal auctions
+        if "auctions" in house_data:
 
-            print(
-                f"AH {house['id']} failed:"
+            all_auctions.extend(
+                house_data["auctions"]
             )
 
-            print(house_data)
+            print(
+                f"AH {house['id']} auctions:"
+                f" {len(house_data['auctions'])}"
+            )
 
-            continue
+        # check commodity endpoint
+        if "commodities" in house_data:
 
-        all_auctions.extend(
-            house_data["auctions"]
-        )
+            commodity_data = (
+                get_forever_commodities(
+                    house["id"]
+                )
+            )
+
+            print(
+                f"AH {house['id']} commodity keys:"
+            )
+
+            print(
+                commodity_data.keys()
+            )
+
+            # future-proof:
+            if "auctions" in commodity_data:
+
+                print(
+                    f"AH {house['id']} commodities:"
+                    f" {len(commodity_data['auctions'])}"
+                )
+
+                all_auctions.extend(
+                    commodity_data["auctions"]
+                )
+
+            elif "commodities" in commodity_data:
+
+                print(
+                    f"AH {house['id']} commodities:"
+                    f" {len(commodity_data['commodities'])}"
+                )
+
+                all_auctions.extend(
+                    commodity_data["commodities"]
+                )
 
     return {
         "auctions":
             all_auctions
     }
-
 
 def get_forever_auction_house(
     auction_house_id
@@ -231,6 +270,30 @@ def get_forever_auction_house(
             "Authorization":
                 f"Bearer {token}"
         },
+        params={
+            "namespace":
+                "dynamic-forever-us",
+            "locale":
+                "en_US"
+        }
+    )
+
+    return response.json()
+
+def get_forever_commodities(
+    auction_house_id
+):
+
+    token = get_access_token()
+
+    response = requests.get(
+        f"https://us.api.blizzard.com/data/wow/ruleset/1/auctions/{auction_house_id}/commodities",
+
+        headers={
+            "Authorization":
+                f"Bearer {token}"
+        },
+
         params={
             "namespace":
                 "dynamic-forever-us",
@@ -262,11 +325,6 @@ if __name__ == "__main__":
 
     print(results)
 
-# debugging statement to check if the commodities data is being retrieved correctly
-if __name__ == "__main__":
 
-    data = get_commodities()
-
-    print(data["auctions"][:5])  # Print first 5 commodities for brevity
 
     
