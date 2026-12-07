@@ -12,6 +12,8 @@ import App from "./App";
 import CommodityAnalysis
   from "./pages/CommodityAnalysis";
 
+import AuctionAnalysis
+  from "./pages/AuctionAnalysis";
 ReactDOM.createRoot(
   document.getElementById("root")
 ).render(
@@ -29,6 +31,13 @@ ReactDOM.createRoot(
         path="/commodity/:itemId"
         element={
           <CommodityAnalysis />
+        }
+      />
+
+      <Route
+        path="/auction/:itemId"
+        element={
+          <AuctionAnalysis />
         }
       />
 

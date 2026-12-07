@@ -85,7 +85,36 @@ function App() {
 
               <p>Quality: {item.quality}</p>
 
-              <button onClick={() => navigate(`/commodity/${item.id}`)}>
+              <button onClick={async () => {
+                const response =
+                  await axios.get(
+                    `http://127.0.0.1:8000/item-market-type/${item.id}`
+                  );
+                const marketType =
+                  response.data.type;
+                if (
+                  marketType ===
+                  "commodity"
+                ) {
+                  navigate(
+                    `/commodity/${item.id}`
+                  );
+                }
+                else if (
+                  marketType ===
+                  "auction"
+                ) {
+                  navigate(
+                    `/auction/${item.id}`
+                  );
+                }
+                else {
+                  alert(
+                    "No market data available."
+                  );
+                }
+              }}
+              >
                 View Market Data
               </button>
 

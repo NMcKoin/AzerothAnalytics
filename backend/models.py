@@ -1,6 +1,44 @@
-from sqlalchemy import Column, Integer, String, DateTime
+from sqlalchemy import Column, Float, Integer, BigInteger, String, DateTime
 from database import Base
 from datetime import datetime
+
+
+
+
+class AuctionListing(Base):
+
+    __tablename__ = "auction_listings"
+
+    id = Column(
+        Integer,
+        primary_key=True,
+        index=True
+    )
+
+    auction_id = Column(
+        BigInteger,
+        unique=True,
+        index=True,
+        nullable=False
+    )
+
+    item_id = Column(
+        Integer
+    )
+
+    buyout = Column(
+        BigInteger,
+        nullable=True
+    )
+
+    quantity = Column(
+        Integer
+    )
+
+    timestamp = Column(
+        DateTime
+    )
+
 
 # Stores current item info displayed in app
 class Item(Base):
@@ -42,3 +80,37 @@ class CommodityPrice(Base):
     price = Column(Integer)
     # quantity available at the time of the snapshot
     quantity = Column(Integer)
+
+class MarketSnapshot(Base):
+
+        __tablename__ = "market_snapshots"
+
+        id = Column(
+        Integer,
+        primary_key=True
+        )
+
+        item_id = Column(
+        Integer,
+        index=True
+        )
+
+        timestamp = Column(
+        DateTime
+        )
+
+        lowest_buyout = Column(
+        Integer
+        )
+
+        average_buyout = Column(
+        Float
+        )
+
+        highest_buyout = Column(
+        Integer
+        )
+
+        listing_count = Column(
+        Integer
+        )

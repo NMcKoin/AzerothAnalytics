@@ -1,17 +1,31 @@
-from apscheduler.schedulers.blocking import BlockingScheduler
-from main import collect_commodities
+from apscheduler.schedulers.blocking import (
+    BlockingScheduler
+)
+
+from main import (
+    collect_auctions
+)
 
 scheduler = BlockingScheduler()
 
-print("Initial Commodity Collection started...")
-collect_commodities()
-print("Initial Commodity Collection completed.")
-
-scheduler.add_job(
-    collect_commodities,
-    "interval",
-    hours=1
+print(
+    "Initial Forever auction collection started..."
 )
 
-print("Scheduler started. Collecting commodities every hour.")
+collect_auctions()
+
+print(
+    "Initial Forever auction collection completed."
+)
+
+scheduler.add_job(
+    collect_auctions,
+    "interval",
+    hours=6
+)
+
+print(
+    "Scheduler started. Collecting Forever PvP market snapshots every 6 hours."
+)
+
 scheduler.start()

@@ -24,6 +24,8 @@ function CommodityAnalysis() {
 
   const [forecast, setForecast] = useState([]);
 
+  const [itemImage, setItemImage] = useState(null);
+
 
   console.log(
     "Item ID:",
@@ -73,6 +75,20 @@ function CommodityAnalysis() {
     async () => {
 
       try {
+        // Fetch item media for the icon
+        const mediaResponse =
+          await axios.get(
+            `http://127.0.0.1:8000/item-media/${itemId}`
+          );
+
+        const iconAsset =
+          mediaResponse.data.assets.find(
+            asset => asset.key === "icon"
+          );
+
+        setItemImage(
+          iconAsset.value
+        );
 
         // Historical market data
         const historyResponse =
@@ -181,6 +197,23 @@ function CommodityAnalysis() {
       ).toFixed(2)
       : null;
 
+  const recommendation =
+    expectedGain > 5
+      ? "BUY"
+      : expectedGain < -5
+        ? "SELL"
+        : "HOLD";
+
+  const recommendationColor =
+    recommendation === "BUY"
+      ? "#22C55E"
+      : recommendation === "SELL"
+        ? "#EF4444"
+        : "#FACC15";
+
+
+
+
   console.log("Commodity History:", commodityHistory);
   console.log("Chart Data:", chartData);
   return (
@@ -206,6 +239,8 @@ function CommodityAnalysis() {
         ← Back to Search
       </button>
 
+      {/* Item Information Card */}
+
       {commodityInfo && (
 
         <div
@@ -216,15 +251,45 @@ function CommodityAnalysis() {
           }}
         >
 
-          <h2>
-            {commodityInfo.name}
-          </h2>
+          {/* Item Header Section */}
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "1rem"
+            }}
+          >
 
-          <p>
-            Item ID:
-            {" "}
-            {commodityInfo.id}
-          </p>
+            {/* Item Icon */}
+            {itemImage && (
+
+              <img
+                src={itemImage}
+                alt={commodityInfo.name}
+                style={{
+                  width: "64px",
+                  height: "64px"
+                }}
+              />
+
+            )}
+
+            {/* Item Name & Details */}
+            <div>
+
+              <h2>
+                {commodityInfo.name}
+              </h2>
+
+              <p>
+                Item ID:
+                {" "}
+                {commodityInfo.id}
+              </p>
+
+            </div>
+
+          </div>
 
         </div>
 
@@ -351,6 +416,22 @@ function CommodityAnalysis() {
 
         </LineChart>
 
+      </div>
+      <div
+        style={{
+          border: `2px solid ${recommendationColor}`,
+          padding: "1rem",
+          borderRadius: "8px",
+          minWidth: "200px"
+        }}
+      >
+        <h3>
+          Recommendation
+        </h3>
+
+        <p>
+          {recommendation}
+        </p>
       </div>
 
     </div>
