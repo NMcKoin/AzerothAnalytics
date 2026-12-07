@@ -1,4 +1,3 @@
-
 # Initialize FastAPI app = uvicorn main:app --reload
 # Initialize React app = npm run dev
 from fastapi import FastAPI
@@ -10,7 +9,10 @@ from datetime import datetime
 from collections import defaultdict
 
 from database import SessionLocal, engine, Base
-from models import Item, PriceHistory, CommodityPrice, AuctionListing, MarketSnapshot
+from models import (
+    AuctionListing,
+    MarketSnapshot
+)
 from blizzard import (
 get_item,
 search_items,
@@ -89,103 +91,6 @@ def search_item(item_name: str):
 
     return {"message": "Item not found"}
 
-# Get the price history for a specific item by name
-@app.get("/history/{item_name}")
-def get_history(item_name: str):
-
-    db = SessionLocal()
-
-    history = (
-        db.query(PriceHistory)
-        .filter(
-            PriceHistory.item_name.ilike(
-                f"%{item_name}%"
-            )
-        )
-        .all()
-    )
-
-    db.close()
-
-    return [
-        {
-            "day": row.day,
-            "price": row.price
-        }
-        for row in history
-    ]
-
-# Predict future prices for a specific item using linear regression
-@app.get("/prediction/{item_name}")
-def predict_price(item_name: str):
-
-    db = SessionLocal()
-
-    # Get the price history for the specified item
-    history = (
-        db.query(PriceHistory)
-        .filter(
-            PriceHistory.item_name.ilike(
-                f"%{item_name}%"
-            )
-        )
-        .order_by(PriceHistory.day)
-        .all()
-    )
-
-    db.close()
-
-    # Model requires at least 2 data points to make predictions
-    if len(history) < 2:
-        return {
-            "message": "Not enough data"
-        }
-
-    # Day values become input features
-    x = np.array(
-        [row.day for row in history]
-    ).reshape(-1, 1)
-
-    # Price values become target outputs
-    y = np.array(
-        [row.price for row in history]
-    )
-
-    # Create and train linear regression model
-    model = LinearRegression()
-
-    model.fit(x, y)
-
-    # Store future prediction results
-    forecast = []
-
-    # Determine the last available day in the dataset
-    last_day = len(history)
-
-    # Generate predictions for the next 7 days
-    for day in range(
-        last_day + 1,
-        last_day + 8
-    ):
-
-        prediction = model.predict(
-            np.array([[day]])
-        )
-
-        forecast.append(
-            {
-                "day": day,
-                "price": round(
-                    float(prediction[0]),
-                    2
-                )
-            }
-        )
-
-    # Return forecasted prices to the frontend
-    return {
-        "forecast": forecast
-    }
 
 @app.get("/blizzard/{item_id}")
 def blizzard_item(item_id: int):
@@ -203,56 +108,6 @@ def blizzard_search(search_term: str):
 
 
 
-@app.get("/collect-commodities")
-def collect_commodities():
-    db = SessionLocal()
-
-    auctions = get_commodities()
-    count = 0
-    print(
-    f"[{datetime.utcnow()}] Starting commodity collection..."
-    )
-
-    
-    for auction in auctions["auctions"]:
-
-        snapshot = CommodityPrice(
-
-            item_id=auction["item"]["id"],
-
-            timestamp=datetime.utcnow(),
-
-            price=auction["unit_price"],
-
-            quantity=auction["quantity"]
-        )
-
-        db.add(snapshot)
-
-        count += 1
-
-    db.commit()
-    print(
-    f"[{datetime.utcnow()}] Saved {count} commodity records"
-        )
-    db.close()
-
-    return {
-        "message": "Commodity snapshot collected",
-        "records_saved": count
-    }
-
-@app.get("/commodity-count")
-def commodity_count():
-    db = SessionLocal()
-    count = db.query(
-        CommodityPrice
-    ).count()
-    db.close()
-    return {
-        "records": count
-    }
-
 @app.get("/auction-count")
 def auction_count():
     db = SessionLocal()
@@ -267,55 +122,7 @@ def auction_count():
         "records": count
     }
 
-@app.get("/latest-commodities")
-def latest_commodities():
 
-    db = SessionLocal()
-
-    records = (
-        db.query(CommodityPrice)
-        .limit(20)
-        .all()
-    )
-
-    db.close()
-
-    return [
-        {
-            "item_id": r.item_id,
-            "price": r.price,
-            "quantity": r.quantity,
-            "timestamp": r.timestamp
-        }
-        for r in records
-    ]
-
-@app.get("/commodity/{item_id}")
-def get_commodity_history(item_id: int):
-
-    db = SessionLocal()
-
-    records = (
-        db.query(CommodityPrice)
-        .filter(
-            CommodityPrice.item_id == item_id
-        )
-        .order_by(
-            CommodityPrice.timestamp
-        )
-        .all()
-    )
-
-    db.close()
-
-    return [
-        {
-            "timestamp": r.timestamp,
-            "price": r.price,
-            "quantity": r.quantity
-        }
-        for r in records
-    ]
 
 @app.get("/latest-auctions")
 def latest_auctions():
@@ -440,29 +247,6 @@ def collect_auctions():
             len(market_data)
     }
 
-# Debugging endpoint to sample commodity records
-@app.get("/sample-commodities")
-def sample_commodities():
-
-    db = SessionLocal()
-
-    records = (
-        db.query(CommodityPrice)
-        .limit(20)
-        .all()
-    )
-
-    db.close()
-
-    return [
-        {
-            "item_id": r.item_id,
-            "price": r.price,
-            "quantity": r.quantity
-        }
-        for r in records
-    ]
-
 @app.get("/item-name/{item_id}")
 def item_name(item_id: int):
 
@@ -474,123 +258,6 @@ def item_name(item_id: int):
     }
     
 
-@app.get("/commodity-info/{item_id}")
-def commodity_info(item_id: int):
-
-    data = get_item_name(item_id)
-
-    return {
-        "id": data["id"],
-        "name": data["name"],
-        "quality": data["quality"]["name"],
-        "level": data["level"],
-        "item_class": data["item_class"]["name"]
-    }
-
-@app.get("/tracked-commodities")
-def tracked_commodities():
-
-    db = SessionLocal()
-
-    ids = (
-        db.query(
-            CommodityPrice.item_id
-        )
-        .distinct()
-        .limit(50)
-        .all()
-    )
-
-    db.close()
-
-    results = []
-
-    for item in ids:
-
-        try:
-
-            item_data = get_item_name(
-                item.item_id
-            )
-
-            results.append(
-                {
-                    "id": item.item_id,
-                    "name": item_data["name"]
-                }
-            )
-
-        except:
-
-            pass
-
-    return results
-
-@app.get("/commodity-prediction/{item_id}")
-def commodity_prediction(item_id: int):
-
-    db = SessionLocal()
-
-    records = (
-        db.query(CommodityPrice)
-        .filter(
-            CommodityPrice.item_id == item_id
-        )
-        .order_by(
-            CommodityPrice.timestamp
-        )
-        .all()
-    )
-
-    db.close()
-
-    if len(records) < 2:
-        return {
-            "forecast": []
-        }
-
-    x = np.array(
-        range(len(records))
-    ).reshape(-1, 1)
-
-    y = np.array([
-        record.price
-        for record in records
-    ])
-
-    model = LinearRegression()
-
-    model.fit(x, y)
-
-    future_days = np.array(
-        range(
-            len(records),
-            len(records) + 7
-        )
-    ).reshape(-1, 1)
-
-    predictions = model.predict(
-        future_days
-    )
-
-    forecast = []
-
-    for i, price in enumerate(predictions):
-
-        forecast.append(
-            {
-                "sample":
-                    len(records)
-                    + i + 1,
-
-                "price":
-                    round(float(price), 2)
-            }
-        )
-
-    return {
-        "forecast": forecast
-    }
 
 @app.get("/auction-history/{item_id}")
 def auction_history(
@@ -717,15 +384,16 @@ def tracked_auctions():
 
     return results
 
+# Debugging endpoint to check the status of the collector
 @app.get("/collector-status")
 def collector_status():
 
     db = SessionLocal()
 
     latest = (
-        db.query(CommodityPrice)
+        db.query(MarketSnapshot)
         .order_by(
-            CommodityPrice.timestamp.desc()
+            MarketSnapshot.timestamp.desc()
         )
         .first()
     )
@@ -733,15 +401,77 @@ def collector_status():
     db.close()
 
     if latest is None:
+
         return {
-            "status": "No data collected"
+            "status":
+                "No market snapshots collected"
         }
 
     return {
+
         "last_collection":
             latest.timestamp,
+
         "item_id":
-            latest.item_id
+            latest.item_id,
+
+        "lowest_buyout":
+            latest.lowest_buyout,
+
+        "average_buyout":
+            latest.average_buyout,
+
+        "highest_buyout":
+            latest.highest_buyout,
+
+        "listing_count":
+            latest.listing_count
+
+    }
+
+# Debugging endpoint to check system status
+@app.get("/system-status")
+def system_status():
+
+    db = SessionLocal()
+
+    auction_count = (
+        db.query(
+            AuctionListing
+        ).count()
+    )
+
+    snapshot_count = (
+        db.query(
+            MarketSnapshot
+        ).count()
+    )
+
+    latest = (
+        db.query(
+            MarketSnapshot
+        )
+        .order_by(
+            MarketSnapshot.timestamp.desc()
+        )
+        .first()
+    )
+
+    db.close()
+
+    return {
+
+        "auction_records":
+            auction_count,
+
+        "snapshot_records":
+            snapshot_count,
+
+        "last_snapshot":
+            latest.timestamp
+            if latest
+            else None
+
     }
 
 @app.get("/item-media/{item_id}")
@@ -752,33 +482,10 @@ def item_media(item_id: int):
     )
 
 
-# Determine if an item is a commodity or an auction listing
 @app.get("/item-market-type/{item_id}")
-def item_market_type(
-    item_id: int
-):
+def item_market_type(item_id: int):
 
     db = SessionLocal()
-
-    commodity_exists = (
-        db.query(
-            CommodityPrice
-        )
-        .filter(
-            CommodityPrice.item_id
-            == item_id
-        )
-        .first()
-    )
-
-    if commodity_exists:
-
-        db.close()
-
-        return {
-            "type":
-                "commodity"
-        }
 
     auction_exists = (
         db.query(
@@ -934,4 +641,87 @@ def clear_snapshots():
     return {
         "message":
             "Snapshots cleared"
+    }
+
+@app.get("/market-prediction/{item_id}")
+def market_prediction(item_id: int):
+
+    db = SessionLocal()
+
+    snapshots = (
+        db.query(MarketSnapshot)
+        .filter(
+            MarketSnapshot.item_id == item_id
+        )
+        .order_by(
+            MarketSnapshot.timestamp
+        )
+        .all()
+    )
+
+    db.close()
+
+    if len(snapshots) < 2:
+
+        return {
+            "message":
+                "Not enough snapshot data",
+            "forecast":
+                []
+        }
+
+    x = np.array(
+        range(len(snapshots))
+    ).reshape(-1, 1)
+
+    y = np.array(
+        [
+            snapshot.average_buyout
+            for snapshot in snapshots
+        ]
+    )
+
+    model = LinearRegression()
+
+    model.fit(x, y)
+
+    future_points = np.array(
+        range(
+            len(snapshots),
+            len(snapshots) + 7
+        )
+    ).reshape(-1, 1)
+
+    predictions = model.predict(
+        future_points
+    )
+
+    forecast = []
+
+    for i, price in enumerate(predictions):
+
+        forecast.append(
+            {
+                "period":
+                    i + 1,
+
+                "predicted_buyout":
+                    round(
+                        float(price),
+                        2
+                    )
+            }
+        )
+
+    return {
+
+        "item_id":
+            item_id,
+
+        "samples":
+            len(snapshots),
+
+        "forecast":
+            forecast
+
     }
