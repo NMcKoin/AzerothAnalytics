@@ -168,7 +168,18 @@ function CommodityAnalysis() {
       )
       : null;
 
-
+  const expectedGain =
+    currentPrice &&
+      highestForecast
+      ? (
+        (
+          highestForecast -
+          currentPrice
+        ) /
+        currentPrice *
+        100
+      ).toFixed(2)
+      : null;
 
   console.log("Commodity History:", commodityHistory);
   console.log("Chart Data:", chartData);
@@ -268,6 +279,26 @@ function CommodityAnalysis() {
               ? formatCurrency(
                 highestForecast
               )
+              : "Loading..."}
+          </p>
+
+        </div>
+        <div
+          style={{
+            border: "1px solid gray",
+            padding: "1rem",
+            borderRadius: "8px",
+            minWidth: "200px"
+          }}
+        >
+
+          <h3>
+            Expected Gain
+          </h3>
+
+          <p>
+            {expectedGain
+              ? `${expectedGain}%`
               : "Loading..."}
           </p>
 
