@@ -196,6 +196,9 @@ def collect_commodities():
 
     auctions = get_commodities()
     count = 0
+    print(
+    f"[{datetime.utcnow()}] Starting commodity collection..."
+    )
 
     #limit to first 100 records during testing
     for auction in auctions["auctions"][:100]:
@@ -216,7 +219,9 @@ def collect_commodities():
         count += 1
 
     db.commit()
-
+    print(
+    f"[{datetime.utcnow()}] Saved {count} commodity records"
+        )
     db.close()
 
     return {
@@ -439,4 +444,31 @@ def commodity_prediction(item_id: int):
 
     return {
         "forecast": forecast
+    }
+
+@app.get("/collector-status")
+def collector_status():
+
+    db = SessionLocal()
+
+    latest = (
+        db.query(CommodityPrice)
+        .order_by(
+            CommodityPrice.timestamp.desc()
+        )
+        .first()
+    )
+
+    db.close()
+
+    if latest is None:
+        return {
+            "status": "No data collected"
+        }
+
+    return {
+        "last_collection":
+            latest.timestamp,
+        "item_id":
+            latest.item_id
     }
