@@ -9,6 +9,20 @@ import axios
 
 import { formatCurrency } from "../utility"
 
+// --------------------------------------------------
+// Market Explorer Page
+//
+// Purpose:
+// Displays tracked markets collected from
+// Forever auction data.
+//
+// Features:
+// - Market Pagination
+// - Item Icons
+// - Average Market Prices
+// - Listing Volume
+// - Market Analysis Navigation
+// --------------------------------------------------
 function MarketExplorer() {
 
   const navigate =
@@ -32,6 +46,23 @@ function MarketExplorer() {
 
   }, [page]);
 
+
+  // --------------------------------------------------
+  // Load Market Data
+  //
+  // Purpose:
+  // Retrieves paginated market records from
+  // the backend.
+  //
+  // Returns:
+  // - Item Name
+  // - Item Icon
+  // - Average Price
+  // - Listing Volume
+  //
+  // Supports:
+  // Frontend pagination
+  // --------------------------------------------------
   const loadMarkets =
     async (
       currentPage

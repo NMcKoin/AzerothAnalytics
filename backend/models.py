@@ -4,7 +4,7 @@ from datetime import datetime
 
 
 
-
+#Stores raw auction records collected directly from blizzard auction house data, 1 record = single auction listing
 class AuctionListing(Base):
 
     __tablename__ = "auction_listings"
@@ -40,7 +40,7 @@ class AuctionListing(Base):
     )
 
 
-
+# Stores market analytics for a specifc item at a specific point in time ie; Lowest, Highest, Average price and Listing Volume
 class MarketSnapshot(Base):
 
         __tablename__ = "market_snapshots"

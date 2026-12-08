@@ -17,50 +17,78 @@ import {
   Tooltip
 } from "recharts";
 
+
+// --------------------------------------------------
+// Auction Analysis Page
+//
+// Purpose:
+// Displays market analytics for a selected item.
+//
+// Features:
+// - Historical market data
+// - Market statistics
+// - Item icon display
+// - Price forecasting
+// - Market trend charts
+// --------------------------------------------------
 function AuctionAnalysis() {
 
   const { itemId } = useParams();
 
   const navigate = useNavigate();
 
+  // Historical market snapshot data
   const [auctionHistory,
     setAuctionHistory] =
     useState([]);
-
+  // Historical market snapshot data
   const [auctionInfo,
     setAuctionInfo] =
     useState(null);
-
+  // Blizzard item icon URL
   const [itemImage,
     setItemImage] =
     useState(null);
-
+  // Load all market data when the
+  // analysis page is first opened.
   useEffect(() => {
 
     loadAuctionData();
 
   }, []);
-
+  // Forecasted future market prices
   const [forecast,
     setForecast] =
     useState([]);
 
 
-
+  // --------------------------------------------------
+  // Load Auction Data
+  //
+  // Purpose:
+  // Retrieves all information required for the
+  // analysis dashboard.
+  //
+  // Retrieves:
+  // - Historical market snapshots
+  // - Forecast predictions
+  // - Item information
+  // - Item icon
+  // --------------------------------------------------
   const loadAuctionData =
     async () => {
 
       try {
-
+        // Historical market snapshots
         const historyResponse =
           await axios.get(
             `http://127.0.0.1:8000/market-history/${itemId}`
           );
-
+        // Future market price predictions
         setAuctionHistory(
           historyResponse.data
         );
-
+        // Item metadata including name
         const forecastResponse =
           await axios.get(
             `http://127.0.0.1:8000/market-prediction/${itemId}`
@@ -78,7 +106,7 @@ function AuctionAnalysis() {
         setAuctionInfo(
           infoResponse.data
         );
-
+        // Item icon from Blizzard media API
         const mediaResponse =
           await axios.get(
             `http://127.0.0.1:8000/item-media/${itemId}`
@@ -106,6 +134,22 @@ function AuctionAnalysis() {
 
     };
 
+
+  // --------------------------------------------------
+  // Chart Data Builder
+  //
+  // Purpose:
+  // Combines historical market data and future
+  // forecast data into a single chart dataset.
+  //
+  // Historical samples populate:
+  // - Average
+  // - Lowest
+  // - Highest
+  //
+  // Forecast samples populate:
+  // - Forecast
+  // --------------------------------------------------
   const chartData = [
 
     ...auctionHistory.map(

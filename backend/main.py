@@ -47,7 +47,7 @@ def root():
     return {"status": "Azeroth Analytics Running"}
 
 
-
+# Retrieves detailed item info from the blizzard API
 @app.get("/blizzard/{item_id}")
 def blizzard_item(item_id: int):
 
@@ -55,6 +55,7 @@ def blizzard_item(item_id: int):
     print(f"Request received: {item_id}")
     return get_item(item_id)
 
+# Searches Blizzard item data using text query
 @app.get("/blizzard/search/{search_term}")
 def blizzard_search(search_term: str):
 
@@ -63,7 +64,7 @@ def blizzard_search(search_term: str):
     return search_items(search_term)
 
 
-
+# Returns the total number of auction records
 @app.get("/auction-count")
 def auction_count():
     db = SessionLocal()
@@ -79,7 +80,7 @@ def auction_count():
     }
 
 
-
+# Returns a sample of recently collected auction data
 @app.get("/latest-auctions")
 def latest_auctions():
 
@@ -114,7 +115,16 @@ def latest_auctions():
 
 
 
-
+# Collect Auction Snapshot
+# Purpose:
+# Downloads all auction and commodity data from
+# the Forever realm and stores it locally.
+# Also generates market snapshots used for:
+# - Market Explorer
+# - Historical Charts
+# - Price Forecasting
+# Used By:
+# Data collection process
 @app.get("/collect-auctions")
 def collect_auctions():
 
@@ -221,7 +231,7 @@ def collect_auctions():
 
     }
 
-
+# Returns the blizzard Item name associated with a give ID
 @app.get("/item-name/{item_id}")
 def item_name(item_id: int):
 
@@ -233,7 +243,7 @@ def item_name(item_id: int):
     }
     
 
-
+# Returns historical auction listings for a specific item
 @app.get("/auction-history/{item_id}")
 def auction_history(
     item_id: int
@@ -271,6 +281,7 @@ def auction_history(
         for r in records
     ]
 
+# Calculates the lowest, average, and highest price and listing volume for a specific item
 @app.get("/auction-market/{item_id}")
 def auction_market(item_id: int):
 
@@ -317,6 +328,7 @@ def auction_market(item_id: int):
 
     }
 
+# Returns a sample list of tracked auction items currently stored in the database
 @app.get("/tracked-auctions")
 def tracked_auctions():
 
@@ -449,6 +461,7 @@ def system_status():
 
     }
 
+# Retrieves blizzard media (Item Icons)
 @app.get("/item-media/{item_id}")
 def item_media(item_id: int):
 
@@ -456,7 +469,7 @@ def item_media(item_id: int):
         item_id
     )
 
-
+# Market Type Check, - This may be ready to be removed
 @app.get("/item-market-type/{item_id}")
 def item_market_type(item_id: int):
 
@@ -487,6 +500,7 @@ def item_market_type(item_id: int):
             "unknown"
     }
 
+# Clears ALL auction records from the database
 @app.get("/clear-auctions")
 def clear_auctions():
 
@@ -505,6 +519,7 @@ def clear_auctions():
             "Auction table cleared"
     }
 
+# Returns FOREVER realm ruleset information - May be removed Used for Development and Validation
 @app.get("/rulesets")
 def rulesets():
 
@@ -515,6 +530,7 @@ def forever_pvp():
 
     return get_forever_pvp()
 
+# Retrieve Raw Auction data from the Forever Realm
 @app.get("/forever-auctions")
 def forever_auctions():
 
@@ -522,6 +538,7 @@ def forever_auctions():
 
     return data
 
+# Retrieves auction data for specific item - for testing blizzard endpoints
 @app.get(
     "/forever-auction-house/{auction_house_id}"
 )
@@ -533,6 +550,7 @@ def forever_auction_house(
         auction_house_id
     )
 
+# Returns the number of records available in forever auction house feed
 @app.get("/forever-count")
 def forever_count():
 
@@ -547,6 +565,7 @@ def forever_count():
             )
     }
 
+# Returns the total number of market snapshots stored in DB
 @app.get("/snapshot-count")
 def snapshot_count():
 
@@ -564,6 +583,7 @@ def snapshot_count():
         "records": count
     }
 
+# Returns historical market snapshots for a specific item
 @app.get("/market-history/{item_id}")
 def market_history(item_id: int):
 
@@ -600,6 +620,22 @@ def market_history(item_id: int):
         for row in data
     ]
 
+# Market Explorer
+#
+# Purpose:
+# Returns one unique market per item.
+#
+# Includes:
+# - Item Name
+# - Item Icon
+# - Average Price
+# - Listing Count
+#
+# Supports:
+# Frontend pagination.
+#
+# Used By:
+# Market Explorer page.
 @app.get("/market-explorer")
 def market_explorer(
     skip: int = 0,
@@ -711,7 +747,7 @@ def market_explorer(
 
     return results
 
-
+# Removes all snapshot data from the DB
 @app.get("/clear-snapshots")
 def clear_snapshots():
 
@@ -730,6 +766,7 @@ def clear_snapshots():
             "Snapshots cleared"
     }
 
+# Currently only uses linear regression to forecast future market prices
 @app.get("/market-prediction/{item_id}")
 def market_prediction(item_id: int):
 
@@ -813,7 +850,8 @@ def market_prediction(item_id: int):
 
     }
 
-app.get("/auction-item-count/{item_id}")
+# Returns every stored auction record for a specific item
+@app.get("/auction-item-count/{item_id}")
 def auction_item_count(item_id: int):
 
     db = SessionLocal()
@@ -868,6 +906,7 @@ def sample_item_record(item_id: int):
         "quantity": record.quantity
     }
 
+# Retrieves commodity data from the selected auction house
 @app.get(
     "/forever-commodities/{auction_house_id}"
 )
@@ -879,6 +918,7 @@ def forever_commodities(
         auction_house_id
     )
 
+# Displays auction house metadata and checks whether auction and commodity feeds exist
 @app.get("/debug-house/{auction_house_id}")
 def debug_house(
     auction_house_id: int

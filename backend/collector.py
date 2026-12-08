@@ -1,3 +1,17 @@
+# --------------------------------------------------
+# Auction Collector Scheduler
+#
+# Purpose:
+# Runs the auction collection process on a
+# recurring schedule.
+#
+# Workflow:
+# 1. Perform an initial collection on startup
+# 2. Collect new auction snapshots every 6 hours
+# 3. Store results in the database
+# --------------------------------------------------
+
+
 from apscheduler.schedulers.blocking import (
     BlockingScheduler
 )
