@@ -9,11 +9,12 @@ import {
 
 import App from "./App";
 
-import CommodityAnalysis
-  from "./pages/CommodityAnalysis";
-
 import AuctionAnalysis
   from "./pages/AuctionAnalysis";
+
+import MarketExplorer
+  from "./pages/MarketExplorer";
+
 ReactDOM.createRoot(
   document.getElementById("root")
 ).render(
@@ -28,9 +29,9 @@ ReactDOM.createRoot(
       />
 
       <Route
-        path="/commodity/:itemId"
+        path="/markets"
         element={
-          <CommodityAnalysis />
+          <MarketExplorer />
         }
       />
 

@@ -621,6 +621,118 @@ def market_history(item_id: int):
         for row in data
     ]
 
+@app.get("/market-explorer")
+def market_explorer(
+    skip: int = 0,
+    limit: int = 25
+):
+
+    db = SessionLocal()
+
+    latest_snapshots = (
+        db.query(
+            MarketSnapshot
+        )
+        .order_by(
+            MarketSnapshot.timestamp.desc()
+        )
+        .all()
+    )
+
+    seen = set()
+
+    unique_markets = []
+
+    for market in latest_snapshots:
+
+        if market.item_id in seen:
+            continue
+
+        seen.add(
+            market.item_id
+        )
+
+        unique_markets.append(
+            market
+        )
+
+    db.close()
+
+    paged_markets = unique_markets[
+        skip:
+        skip + limit
+    ]
+
+    results = []
+
+    for market in paged_markets:
+
+        try:
+
+            item_data = get_item_name(
+                market.item_id
+            )
+
+            name = item_data["name"]
+
+        except:
+
+            name = (
+                f"Item {market.item_id}"
+            )
+
+        icon = None
+
+        try:
+
+            media_data = get_item_media(
+                market.item_id
+            )
+
+            for asset in media_data.get(
+                "assets",
+                []
+            ):
+
+                if (
+                    asset.get("key")
+                    == "icon"
+                ):
+
+                    icon = (
+                        asset.get(
+                            "value"
+                        )
+                    )
+
+                    break
+
+        except:
+
+            pass
+
+        results.append({
+
+            "item_id":
+                market.item_id,
+
+            "name":
+                name,
+
+            "icon":
+                icon,
+
+            "average_buyout":
+                market.average_buyout,
+
+            "listing_count":
+                market.listing_count
+
+        })
+
+    return results
+
+
 @app.get("/clear-snapshots")
 def clear_snapshots():
 
@@ -702,9 +814,9 @@ def market_prediction(item_id: int):
                     i + 1,
 
                 "predicted_buyout":
-                    round(
-                        float(price),
-                        2
+                    int(
+                        round(price),
+                        
                     )
             }
         )

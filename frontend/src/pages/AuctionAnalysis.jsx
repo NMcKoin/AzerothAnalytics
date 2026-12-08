@@ -4,6 +4,8 @@ import { useParams, useNavigate } from "react-router-dom";
 import "../App.css";
 import "../index.css";
 
+import { formatCurrency } from "../utility"
+
 import axios from "axios";
 
 import {
@@ -39,30 +41,11 @@ function AuctionAnalysis() {
 
   }, []);
 
-  const formatCurrency = (
-    copper
-  ) => {
+  const [forecast,
+    setForecast] =
+    useState([]);
 
-    const gold =
-      Math.floor(
-        copper / 10000
-      );
 
-    const silver =
-      Math.floor(
-        (copper % 10000) / 100
-      );
-
-    const copperRemaining =
-      copper % 100;
-
-    return (
-      `${gold}g `
-      + `${silver}s `
-      + `${copperRemaining}c`
-    );
-
-  };
 
   const loadAuctionData =
     async () => {
@@ -71,11 +54,20 @@ function AuctionAnalysis() {
 
         const historyResponse =
           await axios.get(
-            `http://127.0.0.1:8000/auction-history/${itemId}`
+            `http://127.0.0.1:8000/market-history/${itemId}`
           );
 
         setAuctionHistory(
           historyResponse.data
+        );
+
+        const forecastResponse =
+          await axios.get(
+            `http://127.0.0.1:8000/market-prediction/${itemId}`
+          );
+
+        setForecast(
+          forecastResponse.data.forecast || []
         );
 
         const infoResponse =
@@ -108,33 +100,58 @@ function AuctionAnalysis() {
 
       } catch (error) {
 
-        console.error(
-          error
-        );
+        console.error(error);
 
       }
 
     };
 
-  console.log("Auction History:", auctionHistory);
-  const chartData =
-    auctionHistory.map(
-      (record, index) => ({
+  const chartData = [
 
+    ...auctionHistory.map(
+      (record, index) => ({
+        sample: index + 1,
+        average: record.average_buyout / 10000,
+        lowest: record.lowest_buyout / 10000,
+        highest: record.highest_buyout / 10000,
+        forecast: null
+      })
+    ),
+
+    ...forecast.map(
+      (record, index) => ({
         sample:
+          auctionHistory.length +
           index + 1,
 
-        buyout:
-          record.buyout / 10000
+        average: null,
+        lowest: null,
+        highest: null,
 
+        forecast:
+          record.predicted_buyout / 10000
       })
-    );
+    )
+
+  ];
+
+  console.log(
+    chartData.slice(-10)
+  );
+  console.log("Chart Data:", chartData);
+  console.log("Forecast:", forecast);
 
   const currentPrice =
     auctionHistory.length > 0
       ? auctionHistory[
         auctionHistory.length - 1
-      ].buyout
+      ].average_buyout
+      : null;
+
+  const nextForecast =
+    forecast.length > 0
+      ? forecast[0]
+        .predicted_buyout
       : null;
 
   return (
@@ -253,6 +270,27 @@ function AuctionAnalysis() {
 
         </div>
 
+        <div
+          style={{
+            border: "1px solid gray",
+            padding: "1rem",
+            borderRadius: "8px",
+            minWidth: "200px"
+          }}
+        >
+          <h3>
+            Next Forecast
+          </h3>
+
+          <p>
+            {nextForecast
+              ? formatCurrency(
+                nextForecast
+              )
+              : "Not Available"}
+          </p>
+        </div>
+
       </div>
 
       <h2>
@@ -287,8 +325,27 @@ function AuctionAnalysis() {
 
         <Line
           type="monotone"
-          dataKey="buyout"
+          dataKey="lowest"
+          stroke="#EF4444"
+          name="Lowest"
+        />
+
+
+        <Line
+          type="monotone"
+          dataKey="average"
           stroke="#3B82F6"
+          name="Average"
+        />
+
+
+        <Line
+          type="monotone"
+          dataKey="forecast"
+          stroke="#F59E0B"
+          strokeWidth={3}
+          dot={true}
+          name="Forecast"
         />
 
       </LineChart>

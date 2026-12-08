@@ -1,0 +1,28 @@
+export const formatCurrency = (
+    copper
+  ) => {
+
+    const totalCopper =
+      Math.round(copper);
+
+    const gold =
+      Math.floor(
+        totalCopper / 10000
+      );
+
+    const silver =
+      Math.floor(
+        (totalCopper % 10000)
+        / 100
+      );
+
+    const copperRemaining =
+      totalCopper % 100;
+
+    return (
+      `${gold}g `
+      + `${silver}s `
+      + `${copperRemaining}c`
+    );
+
+  };
