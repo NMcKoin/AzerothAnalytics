@@ -46,28 +46,7 @@ app.add_middleware(
 def root():
     return {"status": "Azeroth Analytics Running"}
 
-# Get all items currently in the database
-@app.get("/items")
-def get_items():
 
-    db: Session = SessionLocal()
-
-    items = db.query(Item).all()
-
-    results = []
-
-    for item in items:
-        results.append(
-            {
-                "id": item.id,
-                "name": item.name,
-                "current_price": item.current_price
-            }
-        )
-
-    db.close()
-
-    return results
 
 @app.get("/blizzard/{item_id}")
 def blizzard_item(item_id: int):
