@@ -11,7 +11,8 @@ from collections import defaultdict
 from database import SessionLocal, engine, Base
 from models import (
     AuctionListing,
-    MarketSnapshot
+    MarketSnapshot,
+    ItemMetadata
 )
 from blizzard import (
 get_item,
@@ -127,120 +128,145 @@ def latest_auctions():
 # Data collection process
 @app.get("/collect-auctions")
 def collect_auctions():
-
+ 
     db = SessionLocal()
-
+ 
     db.query(
         AuctionListing
     ).delete()
-
+ 
     db.commit()
-
+ 
     auctions = get_all_forever_auctions()
-
+ 
     market_data = defaultdict(list)
-
+ 
     count = 0
     unit_price_count = 0
     buyout_count = 0
-
+ 
+    # Prevent duplicate auction IDs
+    seen_auctions = set()
+ 
     for auction in auctions["auctions"]:
-
+ 
+        auction_id = auction["id"]
+ 
+        if auction_id in seen_auctions:
+            continue
+ 
+        seen_auctions.add(
+            auction_id
+        )
+ 
         try:
-
+ 
             if auction.get("buyout"):
                 buyout_count += 1
-
+ 
             if auction.get("unit_price"):
                 unit_price_count += 1
-
+ 
+            # Normalize auction and commodity pricing
             price = (
                 auction.get("buyout")
                 or auction.get("unit_price")
             )
-
+ 
             listing = AuctionListing(
-                auction_id=auction["id"],
+ 
+                auction_id=auction_id,
+ 
                 item_id=auction["item"]["id"],
+ 
                 buyout=price,
+ 
                 quantity=auction.get(
                     "quantity",
                     1
                 ),
+ 
                 timestamp=datetime.utcnow()
+ 
             )
-
-            db.add(listing)
-
+ 
+            db.add(
+                listing
+            )
+ 
             if price:
-
+ 
                 market_data[
                     auction["item"]["id"]
-                ].append(price)
-
+                ].append(
+                    price
+                )
+ 
             count += 1
-
+ 
         except Exception as e:
-
+ 
             print(
                 f"Auction Error: {e}"
             )
-
+ 
+    # Create market snapshots
+ 
     for item_id, prices in market_data.items():
-
+ 
         snapshot = MarketSnapshot(
-
+ 
             item_id=item_id,
-
+ 
             timestamp=datetime.utcnow(),
-
-            lowest_buyout=min(prices),
-
+ 
+            lowest_buyout=min(
+                prices
+            ),
+ 
             average_buyout=
                 sum(prices)
                 / len(prices),
-
-            highest_buyout=max(prices),
-
-            listing_count=len(prices)
-
+ 
+            highest_buyout=max(
+                prices
+            ),
+ 
+            listing_count=len(
+                prices
+            )
+ 
         )
-
-        db.add(snapshot)
-
+ 
+        db.add(
+            snapshot
+        )
+ 
     db.commit()
-
+ 
     db.close()
-
+ 
     return {
-
+ 
         "message":
             "Forever PvP auction snapshot collected",
-
+ 
         "records_saved":
             count,
-
+ 
         "snapshots_created":
-            len(market_data),
-
+            len(
+                market_data
+            ),
+ 
         "buyout_records":
             buyout_count,
-
+ 
         "unit_price_records":
             unit_price_count
-
+ 
     }
 
-# Returns the blizzard Item name associated with a give ID
-@app.get("/item-name/{item_id}")
-def item_name(item_id: int):
-
-    data = get_item_name(item_id)
-
-    return {
-        "id": data["id"],
-        "name": data["name"]
-    }
     
 
 # Returns historical auction listings for a specific item
@@ -469,6 +495,44 @@ def item_media(item_id: int):
         item_id
     )
 
+@app.get("/item-name/{item_id}")
+def item_name(item_id: int):
+
+    db = SessionLocal()
+
+    metadata = (
+        db.query(ItemMetadata)
+        .filter(
+            ItemMetadata.item_id
+            == item_id
+        )
+        .first()
+    )
+
+    db.close()
+
+    if metadata:
+
+        return {
+
+            "id":
+                metadata.item_id,
+
+            "name":
+                metadata.item_name
+
+        }
+
+    return {
+
+        "id":
+            item_id,
+
+        "name":
+            f"Item {item_id}"
+
+    }
+
 # Market Type Check, - This may be ready to be removed
 @app.get("/item-market-type/{item_id}")
 def item_market_type(item_id: int):
@@ -671,8 +735,6 @@ def market_explorer(
             market
         )
 
-    db.close()
-
     paged_markets = unique_markets[
         skip:
         skip + limit
@@ -682,49 +744,81 @@ def market_explorer(
 
     for market in paged_markets:
 
-        try:
-
-            item_data = get_item_name(
-                market.item_id
+        metadata = (
+            db.query(
+                ItemMetadata
             )
+            .filter(
+                ItemMetadata.item_id
+                == market.item_id
+            )
+            .first()
+        )
 
-            name = item_data["name"]
-
-        except:
+        if metadata is None:
 
             name = (
                 f"Item {market.item_id}"
             )
 
-        icon = None
+            icon = None
 
-        try:
+            try:
 
-            media_data = get_item_media(
-                market.item_id
-            )
+                item_data = get_item_name(
+                    market.item_id
+                )
 
-            for asset in media_data.get(
-                "assets",
-                []
-            ):
+                name = item_data.get(
+                    "name",
+                    name
+                )
 
-                if (
-                    asset.get("key")
-                    == "icon"
+            except:
+                pass
+
+            try:
+
+                media_data = get_item_media(
+                    market.item_id
+                )
+
+                for asset in media_data.get(
+                    "assets",
+                    []
                 ):
 
-                    icon = (
-                        asset.get(
-                            "value"
+                    if (
+                        asset.get("key")
+                        == "icon"
+                    ):
+
+                        icon = (
+                            asset.get(
+                                "value"
+                            )
                         )
-                    )
 
-                    break
+                        break
 
-        except:
+            except:
+                pass
 
-            pass
+            metadata = ItemMetadata(
+
+                item_id=market.item_id,
+
+                item_name=name,
+
+                item_icon=icon
+
+            )
+
+            db.add(
+                metadata
+            )
+
+            db.commit()
 
         results.append({
 
@@ -732,10 +826,10 @@ def market_explorer(
                 market.item_id,
 
             "name":
-                name,
+                metadata.item_name,
 
             "icon":
-                icon,
+                metadata.item_icon,
 
             "average_buyout":
                 market.average_buyout,
@@ -744,6 +838,8 @@ def market_explorer(
                 market.listing_count
 
         })
+
+    db.close()
 
     return results
 
@@ -939,5 +1035,147 @@ def debug_house(
             data.get(
                 "commodities"
             )
+    }
+
+## TEMP
+@app.get("/metadata-count")
+def metadata_count():
+
+    db = SessionLocal()
+
+    count = (
+        db.query(
+            ItemMetadata
+        )
+        .count()
+    )
+
+    db.close()
+
+    return {
+        "records": count
+    }
+
+@app.get("/populate-metadata")
+def populate_metadata():
+
+    db = SessionLocal()
+
+    item_ids = (
+        db.query(
+            MarketSnapshot.item_id
+        )
+        .distinct()
+        .all()
+    )
+
+    created = 0
+    skipped = 0
+
+    for item in item_ids:
+
+        item_id = item.item_id
+
+        existing = (
+            db.query(
+                ItemMetadata
+            )
+            .filter(
+                ItemMetadata.item_id
+                == item_id
+            )
+            .first()
+        )
+
+        if existing:
+
+            skipped += 1
+            continue
+
+        name = f"Item {item_id}"
+        icon = None
+
+        try:
+
+            item_data = get_item_name(
+                item_id
+            )
+
+            name = item_data.get(
+                "name",
+                name
+            )
+
+        except Exception as e:
+
+            print(
+                f"Name Error "
+                f"{item_id}: {e}"
+            )
+
+        try:
+
+            media_data = get_item_media(
+                item_id
+            )
+
+            for asset in media_data.get(
+                "assets",
+                []
+            ):
+
+                if (
+                    asset.get("key")
+                    == "icon"
+                ):
+
+                    icon = asset.get(
+                        "value"
+                    )
+
+                    break
+
+        except Exception as e:
+
+            print(
+                f"Media Error "
+                f"{item_id}: {e}"
+            )
+
+        metadata = ItemMetadata(
+
+            item_id=item_id,
+
+            item_name=name,
+
+            item_icon=icon
+
+        )
+
+        db.add(
+            metadata
+        )
+
+        created += 1
+
+        # Prevent massive Blizzard API runs
+        if created >= 500:
+            break
+
+    db.commit()
+
+    db.close()
+
+    return {
+
+        "created":
+            created,
+
+        "already_cached":
+            skipped,
+
+        "message":
+            "Metadata population complete"
+
     }
 

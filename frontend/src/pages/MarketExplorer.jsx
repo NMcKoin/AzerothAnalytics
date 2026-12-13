@@ -70,12 +70,20 @@ function MarketExplorer() {
 
       try {
 
+        console.time(
+          "market-load"
+        );
+
         const response =
           await axios.get(
             `http://127.0.0.1:8000/market-explorer?skip=${(currentPage - 1)
             * PAGE_SIZE
             }&limit=${PAGE_SIZE}`
           );
+
+        console.timeEnd(
+          "market-load"
+        );
 
         setItems(
           response.data

@@ -8,7 +8,10 @@ load_dotenv()
 
 CLIENT_ID = os.getenv("CLIENT_ID")
 CLIENT_SECRET = os.getenv("CLIENT_SECRET")
-
+# Cache Blizzard Items
+ITEM_NAME_CACHE = {}
+# Cache Blizzard Media
+ITEM_MEDIA_CACHE = {}
 # --------------------------------------------------
 # Blizzard Access Token
 #
@@ -128,6 +131,10 @@ def search_items(search_term):
 # --------------------------------------------------
 def get_item_name(item_id):
 
+    if item_id in ITEM_NAME_CACHE:
+
+        return ITEM_NAME_CACHE[item_id]
+
     token = get_access_token()
 
     response = requests.get(
@@ -141,12 +148,19 @@ def get_item_name(item_id):
         }
     )
 
-    return response.json()
+    data = response.json()
 
+    ITEM_NAME_CACHE[item_id] = data
+
+    return data
 
 
 # Retrieves Item Icon Media for a given item ID from the Blizzard API
 def get_item_media(item_id):
+
+    if item_id in ITEM_MEDIA_CACHE:
+
+        return ITEM_MEDIA_CACHE[item_id]
 
     token = get_access_token()
 
@@ -162,8 +176,11 @@ def get_item_media(item_id):
         }
     )
 
-    return response.json()
+    data = response.json()
 
+    ITEM_MEDIA_CACHE[item_id] = data
+
+    return data
 # --------------------------------------------------
 # Ruleset Index
 #

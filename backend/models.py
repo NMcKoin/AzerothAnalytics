@@ -74,3 +74,20 @@ class MarketSnapshot(Base):
         listing_count = Column(
         Integer
         )
+
+class ItemMetadata(Base):
+
+    __tablename__ = "item_metadata"
+
+    item_id = Column(
+        Integer,
+        primary_key=True
+        )
+
+    item_name = Column(
+        String
+    )
+
+    item_icon = Column(
+        String
+    )

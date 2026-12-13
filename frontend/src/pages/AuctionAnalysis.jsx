@@ -123,6 +123,10 @@ function AuctionAnalysis() {
           setItemImage(
             icon.value
           );
+          console.log(
+            "Icon Found",
+            icon.value
+          );
 
         }
 
@@ -184,6 +188,10 @@ function AuctionAnalysis() {
   );
   console.log("Chart Data:", chartData);
   console.log("Forecast:", forecast);
+  console.log(
+    "Current itemImage:",
+    itemImage
+  );
 
   const currentPrice =
     auctionHistory.length > 0
