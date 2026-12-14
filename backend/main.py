@@ -758,7 +758,8 @@ def market_history(item_id: int):
 @app.get("/market-explorer")
 def market_explorer(
     skip: int = 0,
-    limit: int = 25
+    limit: int = 25,
+    minimum_listings: int = 0
 ):
 
     db = SessionLocal()
@@ -789,6 +790,20 @@ def market_explorer(
         unique_markets.append(
             market
         )
+
+    # ----------------------------------------
+    # Apply listing filter BEFORE pagination
+    # ----------------------------------------
+    unique_markets = [
+
+        market
+
+        for market in unique_markets
+
+        if market.listing_count
+        >= minimum_listings
+
+    ]
 
     paged_markets = unique_markets[
         skip:

@@ -38,14 +38,17 @@ function MarketExplorer() {
 
   const PAGE_SIZE = 25;
 
+  const [sortBy, setSortBy] = useState("name");
+
+  const [minimumListings, setMinimumListings] = useState(0);
+
   useEffect(() => {
 
     loadMarkets(
       page
     );
 
-  }, [page]);
-
+  }, [page, minimumListings]);
 
   // --------------------------------------------------
   // Load Market Data
@@ -78,7 +81,7 @@ function MarketExplorer() {
           await axios.get(
             `http://127.0.0.1:8000/market-explorer?skip=${(currentPage - 1)
             * PAGE_SIZE
-            }&limit=${PAGE_SIZE}`
+            }&limit=${PAGE_SIZE}&minimum_listings=${minimumListings}`
           );
 
         console.timeEnd(
@@ -99,6 +102,71 @@ function MarketExplorer() {
 
     };
 
+
+
+  // --------------------------------------------------
+  // Sorted Market Data
+  //
+  // Purpose:
+  // Applies frontend sorting to the
+  // filtered market data.
+  // --------------------------------------------------
+  const sortedItems =
+    [...items];
+
+  switch (sortBy) {
+
+    case "price-low":
+
+      sortedItems.sort(
+        (a, b) =>
+          a.average_buyout -
+          b.average_buyout
+      );
+
+      break;
+
+    case "price-high":
+
+      sortedItems.sort(
+        (a, b) =>
+          b.average_buyout -
+          a.average_buyout
+      );
+
+      break;
+
+    case "listings-low":
+
+      sortedItems.sort(
+        (a, b) =>
+          a.listing_count -
+          b.listing_count
+      );
+
+      break;
+
+    case "listings-high":
+
+      sortedItems.sort(
+        (a, b) =>
+          b.listing_count -
+          a.listing_count
+      );
+
+      break;
+
+    default:
+
+      sortedItems.sort(
+        (a, b) =>
+          a.name.localeCompare(
+            b.name
+          )
+      );
+
+  }
+
   return (
 
     <div
@@ -111,6 +179,92 @@ function MarketExplorer() {
         Market Explorer
       </h1>
 
+      <div
+        style={{
+          marginBottom: "1rem"
+        }}
+      >
+
+        <label>
+
+          Sort By:
+
+          {" "}
+
+          <select
+            value={sortBy}
+            onChange={(event) =>
+              setSortBy(
+                event.target.value
+              )
+            }
+          >
+
+            <option value="name">
+              Item Name
+            </option>
+
+            <option value="price-low">
+              Price: Low to High
+            </option>
+
+            <option value="price-high">
+              Price: High to Low
+            </option>
+
+            <option value="listings-low">
+              Listings: Low to High
+            </option>
+
+            <option value="listings-high">
+              Listings: High to Low
+            </option>
+
+          </select>
+
+        </label>
+
+      </div>
+
+      <div
+        style={{
+          marginBottom: "1rem"
+        }}
+      >
+
+        <label>
+
+          Minimum Listings:
+
+          {" "}
+
+          <input
+            type="number"
+            min="0"
+
+            value={
+              minimumListings
+            }
+
+            onChange={(event) => {
+              setMinimumListings(
+                Number(
+                  event.target.value
+                )
+              );
+
+              setPage(1);
+            }}
+
+            style={{
+              width: "100px"
+            }}
+          />
+
+        </label>
+
+      </div>
+
       <button
         onClick={() =>
           navigate("/")
@@ -122,7 +276,7 @@ function MarketExplorer() {
         ← Back to Search
       </button>
 
-      {items.map(
+      {sortedItems.map(
         item => (
 
           <div
