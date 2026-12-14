@@ -7,6 +7,7 @@ from sklearn.linear_model import LinearRegression
 from sklearn.ensemble import RandomForestRegressor
 from sklearn.neural_network import MLPRegressor
 import numpy as np
+import random
 from datetime import datetime
 from collections import defaultdict
 
@@ -902,7 +903,7 @@ def market_explorer(
                 metadata.item_icon,
 
             "average_buyout":
-                market.average_buyout,
+                market.lowest_buyout,
 
             "listing_count":
                 market.listing_count
@@ -1450,9 +1451,9 @@ def metadata_count():
 
 @app.get("/populate-metadata")
 def populate_metadata():
-
+ 
     db = SessionLocal()
-
+ 
     item_ids = (
         db.query(
             MarketSnapshot.item_id
@@ -1460,14 +1461,14 @@ def populate_metadata():
         .distinct()
         .all()
     )
-
+ 
     created = 0
     skipped = 0
-
+ 
     for item in item_ids:
-
+ 
         item_id = item.item_id
-
+ 
         existing = (
             db.query(
                 ItemMetadata
@@ -1478,19 +1479,221 @@ def populate_metadata():
             )
             .first()
         )
-
+ 
         if existing:
-
+ 
             skipped += 1
+ 
+            continue
+ 
+        name = f"Item {item_id}"
+ 
+        icon = None
+ 
+        try:
+ 
+            item_data = get_item_name(
+                item_id
+            )
+ 
+            # Handles either a dict or a string
+            if isinstance(
+                item_data,
+                dict
+            ):
+ 
+                name = item_data.get(
+                    "name",
+                    name
+                )
+ 
+            elif isinstance(
+                item_data,
+                str
+            ):
+ 
+                name = item_data
+ 
+        except Exception as e:
+ 
+            print(
+                f"Name Error "
+                f"{item_id}: {e}"
+            )
+ 
+        try:
+ 
+            media_data = get_item_media(
+                item_id
+            )
+ 
+            for asset in media_data.get(
+                "assets",
+                []
+            ):
+ 
+                if (
+                    asset.get("key")
+                    == "icon"
+                ):
+ 
+                    icon = asset.get(
+                        "value"
+                    )
+ 
+                    break
+ 
+        except Exception as e:
+ 
+            print(
+                f"Media Error "
+                f"{item_id}: {e}"
+            )
+ 
+        # Double-check before insert
+        existing = (
+            db.query(
+                ItemMetadata
+            )
+            .filter(
+                ItemMetadata.item_id
+                == item_id
+            )
+            .first()
+        )
+ 
+        if existing:
+ 
+            skipped += 1
+ 
+            continue
+ 
+        try:
+ 
+            metadata = ItemMetadata(
+ 
+                item_id=item_id,
+ 
+                item_name=name,
+ 
+                item_icon=icon
+ 
+            )
+ 
+            db.add(
+                metadata
+            )
+ 
+            db.commit()
+ 
+            created += 1
+ 
+        except Exception as e:
+ 
+            db.rollback()
+ 
+            print(
+                f"Insert Error "
+                f"{item_id}: {e}"
+            )
+ 
+        # Prevent massive Blizzard API runs
+        if created >= 500:
+ 
+            break
+ 
+    db.close()
+ 
+    return {
+ 
+        "created":
+            created,
+ 
+        "already_cached":
+            skipped,
+ 
+        "message":
+            "Metadata population complete"
+ 
+    }
+
+@app.get("/item-of-the-day")
+def item_of_the_day():
+
+    db = SessionLocal()
+
+    latest_snapshots = (
+        db.query(
+            MarketSnapshot
+        )
+        .order_by(
+            MarketSnapshot.timestamp.desc()
+        )
+        .all()
+    )
+
+    seen = set()
+
+    unique_markets = []
+
+    for market in latest_snapshots:
+
+        if market.item_id in seen:
             continue
 
-        name = f"Item {item_id}"
+        seen.add(
+            market.item_id
+        )
+
+        if market.listing_count < 100:
+            continue
+
+        unique_markets.append(
+            market
+        )
+
+    if not unique_markets:
+
+        db.close()
+
+        return None
+
+    best_item = max(
+
+        unique_markets,
+
+        key=lambda item:
+            item.lowest_buyout
+
+    )
+
+    metadata = (
+        db.query(
+            ItemMetadata
+        )
+        .filter(
+            ItemMetadata.item_id
+            == best_item.item_id
+        )
+        .first()
+    )
+
+    # ----------------------------------------
+    # Metadata missing
+    # Pull from Blizzard and cache it
+    # ----------------------------------------
+    if metadata is None:
+
+        name = (
+            f"Item {best_item.item_id}"
+        )
+
         icon = None
 
         try:
 
             item_data = get_item_name(
-                item_id
+                best_item.item_id
             )
 
             name = item_data.get(
@@ -1498,17 +1701,18 @@ def populate_metadata():
                 name
             )
 
-        except Exception as e:
+        except Exception as error:
 
             print(
-                f"Name Error "
-                f"{item_id}: {e}"
+                f"Could not load item name "
+                f"for {best_item.item_id}: "
+                f"{error}"
             )
 
         try:
 
             media_data = get_item_media(
-                item_id
+                best_item.item_id
             )
 
             for asset in media_data.get(
@@ -1527,20 +1731,24 @@ def populate_metadata():
 
                     break
 
-        except Exception as e:
+        except Exception as error:
 
             print(
-                f"Media Error "
-                f"{item_id}: {e}"
+                f"Could not load icon "
+                f"for {best_item.item_id}: "
+                f"{error}"
             )
 
         metadata = ItemMetadata(
 
-            item_id=item_id,
+            item_id=
+                best_item.item_id,
 
-            item_name=name,
+            item_name=
+                name,
 
-            item_icon=icon
+            item_icon=
+                icon
 
         )
 
@@ -1548,26 +1756,31 @@ def populate_metadata():
             metadata
         )
 
-        created += 1
+        db.commit()
 
-        # Prevent massive Blizzard API runs
-        if created >= 500:
-            break
+        db.refresh(
+            metadata
+        )
 
-    db.commit()
+    result = {
 
-    db.close()
+        "item_id":
+            best_item.item_id,
 
-    return {
+        "name":
+            metadata.item_name,
 
-        "created":
-            created,
+        "icon":
+            metadata.item_icon,
 
-        "already_cached":
-            skipped,
+        "average_buyout":
+            best_item.lowest_buyout,
 
-        "message":
-            "Metadata population complete"
+        "listing_count":
+            best_item.listing_count
 
     }
 
+    db.close()
+
+    return result

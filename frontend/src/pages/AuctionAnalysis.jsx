@@ -564,9 +564,13 @@ function AuctionAnalysis() {
 
             {expectedProfit !== null
 
-              ? `${expectedProfit > 0 ? "+" : ""}${Math.round(
-                expectedProfit
-              )} copper`
+              ? formatCurrency(
+                Math.abs(
+                  Math.round(
+                    expectedProfit
+                  )
+                )
+              )
 
               : "Unavailable"}
 
