@@ -4,6 +4,8 @@ from fastapi import FastAPI
 from sqlalchemy.orm import Session
 from fastapi.middleware.cors import CORSMiddleware
 from sklearn.linear_model import LinearRegression
+from sklearn.ensemble import RandomForestRegressor
+from sklearn.neural_network import MLPRegressor
 import numpy as np
 from datetime import datetime
 from collections import defaultdict
@@ -487,14 +489,67 @@ def system_status():
 
     }
 
-# Retrieves blizzard media (Item Icons)
+# --------------------------------------------------
+# Item Media Lookup
+#
+# Purpose:
+# Returns cached item icon metadata.
+#
+# Used By:
+# Auction Analysis
+# Market Explorer
+# --------------------------------------------------
 @app.get("/item-media/{item_id}")
 def item_media(item_id: int):
 
-    return get_item_media(
-        item_id
+    db = SessionLocal()
+
+    metadata = (
+        db.query(ItemMetadata)
+        .filter(
+            ItemMetadata.item_id
+            == item_id
+        )
+        .first()
     )
 
+    db.close()
+
+    if metadata and metadata.item_icon:
+
+        return {
+
+            "assets": [
+
+                {
+
+                    "key":
+                        "icon",
+
+                    "value":
+                        metadata.item_icon
+
+                }
+
+            ]
+
+        }
+
+    return {
+
+        "assets": []
+
+    }
+
+# --------------------------------------------------
+# Item Name Lookup
+#
+# Purpose:
+# Returns cached item metadata if available.
+#
+# Falls back to a generic placeholder when
+# metadata has not been cached yet.
+# --------------------------------------------------
 @app.get("/item-name/{item_id}")
 def item_name(item_id: int):
 
@@ -942,7 +997,340 @@ def market_prediction(item_id: int):
             len(snapshots),
 
         "forecast":
-            forecast
+            forecast,
+
+        "model":
+            "Linear Regression"
+
+    }
+
+# --------------------------------------------------
+# Random Forest Prediction
+#
+# Purpose:
+# Uses a Random Forest model to forecast future
+# market prices.
+#
+# Forecast Horizon:
+# 7 future periods.
+#
+# Used By:
+# Forecast Comparison Dashboard
+# --------------------------------------------------
+@app.get(
+    "/market-prediction-forest/{item_id}"
+)
+def market_prediction_forest(
+    item_id: int
+):
+
+    db = SessionLocal()
+
+    snapshots = (
+        db.query(
+            MarketSnapshot
+        )
+        .filter(
+            MarketSnapshot.item_id
+            == item_id
+        )
+        .order_by(
+            MarketSnapshot.timestamp
+        )
+        .all()
+    )
+
+    db.close()
+
+    if len(
+        snapshots
+    ) < 2:
+
+        return {
+
+            "message":
+                "Not enough snapshot data",
+
+            "forecast":
+                []
+
+        }
+
+    x = np.array(
+
+        range(
+            len(
+                snapshots
+            )
+        )
+
+    ).reshape(
+        -1,
+        1
+    )
+
+    y = np.array(
+
+        [
+
+            snapshot.average_buyout
+
+            for snapshot
+            in snapshots
+
+        ]
+
+    )
+
+    model = (
+        RandomForestRegressor(
+
+            n_estimators=100,
+
+            random_state=42
+
+        )
+    )
+
+    model.fit(
+        x,
+        y
+    )
+
+    future_points = np.array(
+
+        range(
+
+            len(
+                snapshots
+            ),
+
+            len(
+                snapshots
+            ) + 7
+
+        )
+
+    ).reshape(
+        -1,
+        1
+    )
+
+    predictions = (
+        model.predict(
+            future_points
+        )
+    )
+
+    forecast = []
+
+    for i, price in enumerate(
+        predictions
+    ):
+
+        forecast.append(
+
+            {
+
+                "period":
+                    i + 1,
+
+                "predicted_buyout":
+                    int(
+                        round(
+                            price
+                        )
+                    )
+
+            }
+
+        )
+
+    return {
+
+        "item_id":
+            item_id,
+
+        "samples":
+            len(
+                snapshots
+            ),
+
+        "forecast":
+            forecast,
+
+        "model":
+            "Random Forest"
+
+    }
+
+# --------------------------------------------------
+# Neural Network Prediction
+#
+# Purpose:
+# Uses a Neural Network model to forecast
+# future market prices.
+#
+# Forecast Horizon:
+# 7 future periods.
+#
+# Used By:
+# Forecast Comparison Dashboard
+# --------------------------------------------------
+@app.get(
+    "/market-prediction-neural/{item_id}"
+)
+def market_prediction_neural(
+    item_id: int
+):
+
+    db = SessionLocal()
+
+    snapshots = (
+        db.query(
+            MarketSnapshot
+        )
+        .filter(
+            MarketSnapshot.item_id
+            == item_id
+        )
+        .order_by(
+            MarketSnapshot.timestamp
+        )
+        .all()
+    )
+
+    db.close()
+
+    # Neural networks require
+    # significantly more training
+    # data than regression models.
+
+    if len(
+        snapshots
+    ) < 10:
+
+        return {
+
+            "message":
+                "Not enough snapshot data for neural network",
+
+            "samples":
+                len(snapshots),
+
+            "forecast":
+                [],
+
+            "model":
+                "Neural Network"
+
+        }
+
+    x = np.array(
+        range(
+            len(
+                snapshots
+            )
+        )
+    ).reshape(
+        -1,
+        1
+    )
+
+    y = np.array(
+
+        [
+
+            snapshot.average_buyout
+
+            for snapshot
+            in snapshots
+
+        ]
+
+    )
+
+    model = MLPRegressor(
+
+        hidden_layer_sizes=(20,),
+
+        activation="relu",
+
+        max_iter=1000,
+
+        random_state=42
+
+    )
+
+    model.fit(
+        x,
+        y
+    )
+
+    future_points = np.array(
+
+        range(
+
+            len(
+                snapshots
+            ),
+
+            len(
+                snapshots
+            ) + 7
+
+        )
+
+    ).reshape(
+        -1,
+        1
+    )
+
+    predictions = (
+        model.predict(
+            future_points
+        )
+    )
+
+    forecast = []
+
+    for i, price in enumerate(
+        predictions
+    ):
+
+        forecast.append(
+
+            {
+
+                "period":
+                    i + 1,
+
+                "predicted_buyout":
+                    int(
+                        round(
+                            price
+                        )
+                    )
+
+            }
+
+        )
+
+    return {
+
+        "item_id":
+            item_id,
+
+        "samples":
+            len(
+                snapshots
+            ),
+
+        "forecast":
+            forecast,
+
+        "model":
+            "Neural Network"
 
     }
 

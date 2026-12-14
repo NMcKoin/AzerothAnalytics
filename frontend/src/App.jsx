@@ -122,7 +122,19 @@ function App() {
                     "1rem"
                 }}
               >
+                {item.icon && (
 
+                  <img
+                    src={item.icon}
+                    alt={item.name}
+                    style={{
+                      width: "40px",
+                      height: "40px",
+                      marginBottom: "0.5rem"
+                    }}
+                  />
+
+                )}
                 <h3>
                   {item.name}
                 </h3>

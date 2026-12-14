@@ -2,6 +2,9 @@ import os
 from urllib import response
 import requests
 
+from database import SessionLocal
+from models import ItemMetadata
+
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -72,6 +75,7 @@ def get_item(item_id):
 # - Item Name
 # - Item Level
 # - Item Quality
+# - Item Icon
 #
 # Used By:
 # React search page.
@@ -94,26 +98,74 @@ def search_items(search_term):
 
     data = response.json()
 
+    db = SessionLocal()
+
     results = []
 
     for item in data.get("results", []):
 
-        item_data = item.get("data", {})
+        item_data = item.get(
+            "data",
+            {}
+        )
+
+        item_id = item_data.get(
+            "id"
+        )
+
+        metadata = (
+            db.query(
+                ItemMetadata
+            )
+            .filter(
+                ItemMetadata.item_id
+                == item_id
+            )
+            .first()
+        )
+
+        icon = None
+
+        if metadata:
+
+            icon = (
+                metadata.item_icon
+            )
 
         results.append(
             {
-                "id": item_data.get("id"),
-                "name": item_data.get(
-                    "name",
-                    {}
-                ).get("en_US"),
-                "level": item_data.get("level"),
-                "quality": item_data.get(
-                    "quality",
-                    {}
-                ).get("type")
+
+                "id":
+                    item_id,
+
+                "name":
+                    item_data.get(
+                        "name",
+                        {}
+                    ).get(
+                        "en_US"
+                    ),
+
+                "level":
+                    item_data.get(
+                        "level"
+                    ),
+
+                "quality":
+                    item_data.get(
+                        "quality",
+                        {}
+                    ).get(
+                        "type"
+                    ),
+
+                "icon":
+                    icon
+
             }
         )
+
+    db.close()
 
     return results
 
