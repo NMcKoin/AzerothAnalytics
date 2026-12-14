@@ -14,7 +14,8 @@ import {
   XAxis,
   YAxis,
   CartesianGrid,
-  Tooltip
+  Tooltip,
+  Legend
 } from "recharts";
 
 
@@ -550,15 +551,22 @@ function AuctionAnalysis() {
             Expected Profit
           </h3>
 
-          <p>
+          <p
+            style={{
+              color:
+                expectedProfit > 0
+                  ? "#22C55E"
+                  : expectedProfit < 0
+                    ? "#EF4444"
+                    : "#FFFFFF"
+            }}
+          >
 
             {expectedProfit !== null
 
-              ? formatCurrency(
-                Math.round(
-                  expectedProfit
-                )
-              )
+              ? `${expectedProfit > 0 ? "+" : ""}${Math.round(
+                expectedProfit
+              )} copper`
 
               : "Unavailable"}
 
@@ -637,11 +645,9 @@ function AuctionAnalysis() {
               >
 
                 <p>
-
                   <strong>
                     {label}
                   </strong>
-
                 </p>
 
                 {payload.map(
@@ -654,11 +660,9 @@ function AuctionAnalysis() {
                       {": "}
 
                       {formatCurrency(
-
                         Math.round(
                           entry.value * 10000
                         )
-
                       )}
 
                     </p>
@@ -673,13 +677,19 @@ function AuctionAnalysis() {
           }}
         />
 
+        <Legend
+          verticalAlign="top"
+          height={36}
+        />
+
         <Line
           type="monotone"
           dataKey="historical"
           stroke="#FFFFFF"
           strokeWidth={3}
           dot={true}
-          name="Market Price"
+          activeDot={{ r: 8 }}
+          name="Historical Lowest Buyout"
         />
 
         <Line
@@ -708,7 +718,6 @@ function AuctionAnalysis() {
           dot={true}
           name="Neural Network"
         />
-
 
       </LineChart>
       {neuralModel?.forecast?.length === 0 && (
@@ -739,6 +748,187 @@ function AuctionAnalysis() {
         </div>
 
       )}
+
+      {/* --------------------------------------
+    Forecast Comparison Dashboard
+      -------------------------------------- */}
+
+      <h2
+        style={{
+          marginTop: "2rem"
+        }}
+      >
+        Forecast Comparison
+      </h2>
+
+      <div
+        style={{
+          display: "flex",
+          gap: "1rem",
+          flexWrap: "wrap",
+          marginTop: "1rem"
+        }}
+      >
+
+        {/* Linear Regression */}
+
+        <div
+          style={{
+            border: "1px solid gray",
+            borderRadius: "8px",
+            padding: "1rem",
+            minWidth: "250px"
+          }}
+        >
+
+          <h3>
+            Linear Regression
+          </h3>
+
+          <p>
+            Forecast:
+            {" "}
+            {linearModel?.forecast?.[0]
+
+              ? formatCurrency(
+                linearModel
+                  .forecast[0]
+                  .predicted_buyout
+              )
+
+              : "Unavailable"}
+          </p>
+
+          <p>
+            Confidence:
+            {" "}
+            {linearModel?.confidence ?? 0}%
+          </p>
+
+          <p>
+            Samples:
+            {" "}
+            {linearModel?.samples ?? 0}
+          </p>
+
+        </div>
+
+        {/* Random Forest */}
+
+        <div
+          style={{
+            border: "1px solid gray",
+            borderRadius: "8px",
+            padding: "1rem",
+            minWidth: "250px"
+          }}
+        >
+
+          <h3>
+            Random Forest
+          </h3>
+
+          <p>
+            Forecast:
+            {" "}
+            {forestModel?.forecast?.[0]
+
+              ? formatCurrency(
+                forestModel
+                  .forecast[0]
+                  .predicted_buyout
+              )
+
+              : "Unavailable"}
+          </p>
+
+          <p>
+            Confidence:
+            {" "}
+            {forestModel?.confidence ?? 0}%
+          </p>
+
+          <p>
+            Samples:
+            {" "}
+            {forestModel?.samples ?? 0}
+          </p>
+
+        </div>
+
+        {/* Neural Network */}
+
+        <div
+          style={{
+            border: "1px solid gray",
+            borderRadius: "8px",
+            padding: "1rem",
+            minWidth: "250px"
+          }}
+        >
+
+          <h3>
+            Neural Network
+          </h3>
+
+          {neuralModel?.forecast?.length > 0 ? (
+
+            <>
+
+              <p>
+                Forecast:
+                {" "}
+                {formatCurrency(
+                  neuralModel
+                    .forecast[0]
+                    .predicted_buyout
+                )}
+              </p>
+
+              <p>
+                Confidence:
+                {" "}
+                {neuralModel?.confidence ?? 0}%
+              </p>
+
+              <p>
+                Samples:
+                {" "}
+                {neuralModel?.samples ?? 0}
+              </p>
+
+            </>
+
+          ) : (
+
+            <>
+
+              <p>
+                Forecast:
+                {" "}
+                Unavailable
+              </p>
+
+              <p>
+                Requires:
+                {" "}
+                10 Samples
+              </p>
+
+              <p>
+                Current Samples:
+                {" "}
+                {neuralModel?.samples ?? 0}
+              </p>
+
+            </>
+
+          )}
+
+        </div>
+
+      </div>
+
     </div>
 
 
