@@ -75,6 +75,8 @@ function AuctionAnalysis() {
     setNeuralModel] =
     useState(null);
 
+
+
   // --------------------------------------------------
   // Load Auction Data
   //
@@ -307,6 +309,115 @@ function AuctionAnalysis() {
         .predicted_buyout
       : null;
 
+
+
+  // First forecast from each model.
+  const predictions = [
+
+    linearModel?.forecast?.[0]
+      ?.predicted_buyout,
+
+    forestModel?.forecast?.[0]
+      ?.predicted_buyout,
+
+    neuralModel?.forecast?.[0]
+      ?.predicted_buyout
+
+  ].filter(Boolean);
+
+  // Average prediction across all
+  // available forecasting models.
+  const averagePrediction =
+
+    predictions.length > 0
+
+      ? predictions.reduce(
+        (a, b) => a + b,
+        0
+      ) /
+      predictions.length
+
+      : null;
+
+
+  console.log(
+    "Current Price:",
+    currentPrice
+  );
+
+  console.log("Average Prediction:",
+    averagePrediction
+  );
+
+  console.log(
+    "Linear:",
+    linearModel?.forecast?.[0]
+      ?.predicted_buyout
+  );
+
+  console.log(
+    "Forest:",
+    forestModel?.forecast?.[0]
+      ?.predicted_buyout
+  );
+
+  console.log(
+    "Neural:",
+    neuralModel?.forecast?.[0]
+      ?.predicted_buyout
+  );
+
+  console.log(
+    "Current Price:",
+    currentPrice
+  );
+
+  console.log(
+    "Model Predictions:",
+    predictions
+  );
+
+  // Estimated profit based on the
+  // average model prediction.
+  const expectedProfit =
+
+    averagePrediction
+      ? averagePrediction -
+      currentPrice
+
+      : null;
+
+  // Suggested market action.
+  let recommendation = "HOLD";
+
+  // Models predict a price increase
+  // greater than 5%.
+  if (
+
+    averagePrediction &&
+    averagePrediction >
+    currentPrice * 1.05
+
+  ) {
+
+    recommendation = "BUY";
+
+  }
+
+  // Models predict a price decrease
+  // greater than 5%.
+  if (
+
+    averagePrediction &&
+    averagePrediction <
+    currentPrice * 0.95
+
+  ) {
+
+    recommendation = "SELL";
+
+  }
+
   return (
 
     <div
@@ -390,20 +501,19 @@ function AuctionAnalysis() {
         style={{
           display: "flex",
           gap: "1rem",
-          marginBottom:
-            "2rem"
+          marginBottom: "2rem",
+          flexWrap: "wrap"
         }}
       >
 
+        {/* Current Market Price */}
+
         <div
           style={{
-            border:
-              "1px solid gray",
+            border: "1px solid gray",
             padding: "1rem",
-            borderRadius:
-              "8px",
-            minWidth:
-              "200px"
+            borderRadius: "8px",
+            minWidth: "200px"
           }}
         >
 
@@ -414,14 +524,18 @@ function AuctionAnalysis() {
           <p>
 
             {currentPrice
+
               ? formatCurrency(
                 currentPrice
               )
+
               : "No Data"}
 
           </p>
 
         </div>
+
+        {/* Expected Profit */}
 
         <div
           style={{
@@ -431,17 +545,48 @@ function AuctionAnalysis() {
             minWidth: "200px"
           }}
         >
+
           <h3>
-            Next Forecast
+            Expected Profit
           </h3>
 
           <p>
-            {nextForecast
+
+            {expectedProfit !== null
+
               ? formatCurrency(
-                nextForecast
+                Math.round(
+                  expectedProfit
+                )
               )
-              : "Not Available"}
+
+              : "Unavailable"}
+
           </p>
+
+        </div>
+
+        {/* Market Recommendation */}
+
+        <div
+          style={{
+            border: "1px solid gray",
+            padding: "1rem",
+            borderRadius: "8px",
+            minWidth: "200px"
+          }}
+        >
+
+          <h3>
+            Recommendation
+          </h3>
+
+          <p>
+
+            {recommendation}
+
+          </p>
+
         </div>
 
       </div>
