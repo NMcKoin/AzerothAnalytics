@@ -917,12 +917,28 @@ def clear_snapshots():
             "Snapshots cleared"
     }
 
-# Currently only uses linear regression to forecast future market prices
+# --------------------------------------------------
+# Linear Regression Prediction
+#
+# Purpose:
+# Uses a Linear Regression model to forecast
+# future market prices.
+#
+# Forecast Horizon:
+# 7 future periods.
+#
+# Confidence:
+# Based on the number of historical
+# market snapshots available.
+#
+# Used By:
+# Forecast Comparison Dashboard
+# --------------------------------------------------
 @app.get("/market-prediction/{item_id}")
 def market_prediction(item_id: int):
-
+ 
     db = SessionLocal()
-
+ 
     snapshots = (
         db.query(MarketSnapshot)
         .filter(
@@ -933,86 +949,110 @@ def market_prediction(item_id: int):
         )
         .all()
     )
-
+ 
     db.close()
-
+ 
     if len(snapshots) < 2:
-
+ 
         return {
+ 
             "message":
                 "Not enough snapshot data",
+ 
             "forecast":
                 []
+ 
         }
-
+ 
+    # Confidence increases as more
+    # historical market data is collected.
+    confidence = min(
+        len(snapshots) * 5,
+        100
+    )
+ 
     x = np.array(
         range(len(snapshots))
     ).reshape(-1, 1)
-
+ 
     y = np.array(
         [
-            snapshot.average_buyout
+            snapshot.lowest_buyout
             for snapshot in snapshots
         ]
     )
-
+ 
     model = LinearRegression()
-
-    model.fit(x, y)
-
+ 
+    model.fit(
+        x,
+        y
+    )
+ 
     future_points = np.array(
         range(
             len(snapshots),
             len(snapshots) + 7
         )
     ).reshape(-1, 1)
-
+ 
     predictions = model.predict(
         future_points
     )
-
+ 
     forecast = []
-
+ 
     for i, price in enumerate(predictions):
-
+ 
         forecast.append(
+ 
             {
+ 
                 "period":
                     i + 1,
-
+ 
                 "predicted_buyout":
                     int(
-                        round(price),
-                        
+                        round(price)
                     )
+ 
             }
+ 
         )
-
+ 
     return {
-
+ 
         "item_id":
             item_id,
-
+ 
         "samples":
             len(snapshots),
-
+ 
         "forecast":
             forecast,
-
+ 
         "model":
-            "Linear Regression"
-
+            "Linear Regression",
+ 
+        "confidence":
+            confidence
+ 
     }
+
 
 # --------------------------------------------------
 # Random Forest Prediction
 #
 # Purpose:
-# Uses a Random Forest model to forecast future
-# market prices.
+# Uses a Random Forest model to forecast
+# future market prices.
 #
 # Forecast Horizon:
 # 7 future periods.
+#
+# Confidence:
+# Based on the number of historical
+# market snapshots available.
 #
 # Used By:
 # Forecast Comparison Dashboard
@@ -1042,9 +1082,7 @@ def market_prediction_forest(
 
     db.close()
 
-    if len(
-        snapshots
-    ) < 2:
+    if len(snapshots) < 2:
 
         return {
 
@@ -1056,40 +1094,28 @@ def market_prediction_forest(
 
         }
 
-    x = np.array(
-
-        range(
-            len(
-                snapshots
-            )
-        )
-
-    ).reshape(
-        -1,
-        1
+    confidence = min(
+        len(snapshots) * 5,
+        100
     )
+
+    x = np.array(
+        range(len(snapshots))
+    ).reshape(-1, 1)
 
     y = np.array(
-
         [
-
-            snapshot.average_buyout
-
-            for snapshot
-            in snapshots
-
+            snapshot.lowest_buyout
+            for snapshot in snapshots
         ]
-
     )
 
-    model = (
-        RandomForestRegressor(
+    model = RandomForestRegressor(
 
-            n_estimators=100,
+        n_estimators=100,
 
-            random_state=42
+        random_state=42
 
-        )
     )
 
     model.fit(
@@ -1098,28 +1124,14 @@ def market_prediction_forest(
     )
 
     future_points = np.array(
-
         range(
-
-            len(
-                snapshots
-            ),
-
-            len(
-                snapshots
-            ) + 7
-
+            len(snapshots),
+            len(snapshots) + 7
         )
+    ).reshape(-1, 1)
 
-    ).reshape(
-        -1,
-        1
-    )
-
-    predictions = (
-        model.predict(
-            future_points
-        )
+    predictions = model.predict(
+        future_points
     )
 
     forecast = []
@@ -1137,9 +1149,7 @@ def market_prediction_forest(
 
                 "predicted_buyout":
                     int(
-                        round(
-                            price
-                        )
+                        round(price)
                     )
 
             }
@@ -1152,15 +1162,16 @@ def market_prediction_forest(
             item_id,
 
         "samples":
-            len(
-                snapshots
-            ),
+            len(snapshots),
 
         "forecast":
             forecast,
 
         "model":
-            "Random Forest"
+            "Random Forest",
+
+        "confidence":
+            confidence
 
     }
 
@@ -1173,6 +1184,10 @@ def market_prediction_forest(
 #
 # Forecast Horizon:
 # 7 future periods.
+#
+# Confidence:
+# Based on the number of historical
+# market snapshots available.
 #
 # Used By:
 # Forecast Comparison Dashboard
@@ -1202,13 +1217,7 @@ def market_prediction_neural(
 
     db.close()
 
-    # Neural networks require
-    # significantly more training
-    # data than regression models.
-
-    if len(
-        snapshots
-    ) < 10:
+    if len(snapshots) < 10:
 
         return {
 
@@ -1222,32 +1231,27 @@ def market_prediction_neural(
                 [],
 
             "model":
-                "Neural Network"
+                "Neural Network",
+
+            "confidence":
+                0
 
         }
 
-    x = np.array(
-        range(
-            len(
-                snapshots
-            )
-        )
-    ).reshape(
-        -1,
-        1
+    confidence = min(
+        len(snapshots) * 5,
+        100
     )
 
+    x = np.array(
+        range(len(snapshots))
+    ).reshape(-1, 1)
+
     y = np.array(
-
         [
-
-            snapshot.average_buyout
-
-            for snapshot
-            in snapshots
-
+            snapshot.lowest_buyout
+            for snapshot in snapshots
         ]
-
     )
 
     model = MLPRegressor(
@@ -1268,28 +1272,14 @@ def market_prediction_neural(
     )
 
     future_points = np.array(
-
         range(
-
-            len(
-                snapshots
-            ),
-
-            len(
-                snapshots
-            ) + 7
-
+            len(snapshots),
+            len(snapshots) + 7
         )
+    ).reshape(-1, 1)
 
-    ).reshape(
-        -1,
-        1
-    )
-
-    predictions = (
-        model.predict(
-            future_points
-        )
+    predictions = model.predict(
+        future_points
     )
 
     forecast = []
@@ -1307,9 +1297,7 @@ def market_prediction_neural(
 
                 "predicted_buyout":
                     int(
-                        round(
-                            price
-                        )
+                        round(price)
                     )
 
             }
@@ -1322,15 +1310,16 @@ def market_prediction_neural(
             item_id,
 
         "samples":
-            len(
-                snapshots
-            ),
+            len(snapshots),
 
         "forecast":
             forecast,
 
         "model":
-            "Neural Network"
+            "Neural Network",
+
+        "confidence":
+            confidence
 
     }
 

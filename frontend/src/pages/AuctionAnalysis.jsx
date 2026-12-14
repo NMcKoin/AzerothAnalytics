@@ -62,6 +62,19 @@ function AuctionAnalysis() {
     useState([]);
 
 
+
+  const [linearModel,
+    setLinearModel] =
+    useState(null);
+
+  const [forestModel,
+    setForestModel] =
+    useState(null);
+
+  const [neuralModel,
+    setNeuralModel] =
+    useState(null);
+
   // --------------------------------------------------
   // Load Auction Data
   //
@@ -71,7 +84,9 @@ function AuctionAnalysis() {
   //
   // Retrieves:
   // - Historical market snapshots
-  // - Forecast predictions
+  // - Linear Regression forecast
+  // - Random Forest forecast
+  // - Neural Network forecast
   // - Item information
   // - Item icon
   // --------------------------------------------------
@@ -79,25 +94,55 @@ function AuctionAnalysis() {
     async () => {
 
       try {
+
         // Historical market snapshots
         const historyResponse =
           await axios.get(
             `http://127.0.0.1:8000/market-history/${itemId}`
           );
-        // Future market price predictions
+
         setAuctionHistory(
           historyResponse.data
         );
-        // Item metadata including name
-        const forecastResponse =
+
+        // Linear Regression
+        const linearResponse =
           await axios.get(
             `http://127.0.0.1:8000/market-prediction/${itemId}`
           );
 
-        setForecast(
-          forecastResponse.data.forecast || []
+        setLinearModel(
+          linearResponse.data
         );
 
+        // Keep existing chart
+        setForecast(
+          linearResponse
+            .data
+            .forecast || []
+        );
+
+        // Random Forest
+        const forestResponse =
+          await axios.get(
+            `http://127.0.0.1:8000/market-prediction-forest/${itemId}`
+          );
+
+        setForestModel(
+          forestResponse.data
+        );
+
+        // Neural Network
+        const neuralResponse =
+          await axios.get(
+            `http://127.0.0.1:8000/market-prediction-neural/${itemId}`
+          );
+
+        setNeuralModel(
+          neuralResponse.data
+        );
+
+        // Item Metadata
         const infoResponse =
           await axios.get(
             `http://127.0.0.1:8000/item-name/${itemId}`
@@ -106,7 +151,8 @@ function AuctionAnalysis() {
         setAuctionInfo(
           infoResponse.data
         );
-        // Item icon from Blizzard media API
+
+        // Item Icon
         const mediaResponse =
           await axios.get(
             `http://127.0.0.1:8000/item-media/${itemId}`
@@ -123,16 +169,14 @@ function AuctionAnalysis() {
           setItemImage(
             icon.value
           );
-          console.log(
-            "Icon Found",
-            icon.value
-          );
 
         }
 
       } catch (error) {
 
-        console.error(error);
+        console.error(
+          error
+        );
 
       }
 
@@ -143,43 +187,100 @@ function AuctionAnalysis() {
   // Chart Data Builder
   //
   // Purpose:
-  // Combines historical market data and future
-  // forecast data into a single chart dataset.
+  // Combines historical market data and all
+  // forecast model results into a single chart.
   //
-  // Historical samples populate:
-  // - Average
-  // - Lowest
-  // - Highest
+  // Historical Data:
+  // - Lowest Buyout
   //
-  // Forecast samples populate:
-  // - Forecast
+  // Forecast Models:
+  // - Linear Regression
+  // - Random Forest
+  // - Neural Network
+  //
+  // Used By:
+  // Forecast Comparison Dashboard
   // --------------------------------------------------
   const chartData = [
 
+    // Historical Market Data
+
     ...auctionHistory.map(
-      (record, index) => ({
-        sample: index + 1,
-        average: record.average_buyout / 10000,
-        lowest: record.lowest_buyout / 10000,
-        highest: record.highest_buyout / 10000,
-        forecast: null
+      (record) => ({
+
+        date:
+          new Date(
+            record.timestamp
+          ).toLocaleDateString(
+            "en-US",
+            {
+              month: "short",
+              day: "numeric",
+              hour: "numeric",
+              minute: "2-digit"
+            }
+          ),
+
+        historical:
+          record.lowest_buyout
+          / 10000,
+
+        linear:
+          null,
+
+        forest:
+          null,
+
+        neural:
+          null
+
       })
     ),
 
-    ...forecast.map(
-      (record, index) => ({
-        sample:
-          auctionHistory.length +
-          index + 1,
+    // Forecast Periods
 
-        average: null,
-        lowest: null,
-        highest: null,
+    ...Array.from({
 
-        forecast:
-          record.predicted_buyout / 10000
-      })
-    )
+      length: Math.max(
+
+        linearModel?.forecast?.length || 0,
+
+        forestModel?.forecast?.length || 0,
+
+        neuralModel?.forecast?.length || 0
+
+      )
+
+    }).map((_, index) => ({
+
+      date:
+        `Forecast ${index + 1}`,
+
+      historical:
+        null,
+
+      linear:
+        linearModel?.forecast?.[
+          index
+        ]
+          ?.predicted_buyout
+        / 10000 || null,
+
+      forest:
+        forestModel?.forecast?.[
+          index
+        ]
+          ?.predicted_buyout
+        / 10000 || null,
+
+      neural:
+        neuralModel?.forecast?.[
+          index
+        ]
+          ?.predicted_buyout
+        / 10000 || null
+
+    }))
 
   ];
 
@@ -197,7 +298,7 @@ function AuctionAnalysis() {
     auctionHistory.length > 0
       ? auctionHistory[
         auctionHistory.length - 1
-      ].average_buyout
+      ].lowest_buyout
       : null;
 
   const nextForecast =
@@ -360,49 +461,142 @@ function AuctionAnalysis() {
         />
 
         <XAxis
-          dataKey="sample"
+          dataKey="date"
+          angle={-30}
+          textAnchor="end"
+          height={80}
         />
 
         <YAxis />
 
         <Tooltip
-          formatter={(value) =>
-            formatCurrency(
-              Math.round(
-                value * 10000
-              )
-            )
-          }
+          content={({ active, payload, label }) => {
+
+            if (
+              !active ||
+              !payload ||
+              !payload.length
+            ) {
+              return null;
+            }
+
+            return (
+
+              <div
+                style={{
+                  backgroundColor: "#1F2937",
+                  border: "1px solid #4B5563",
+                  padding: "0.75rem",
+                  borderRadius: "8px"
+                }}
+              >
+
+                <p>
+
+                  <strong>
+                    {label}
+                  </strong>
+
+                </p>
+
+                {payload.map(
+                  (entry, index) => (
+
+                    <p key={index}>
+
+                      {entry.name}
+
+                      {": "}
+
+                      {formatCurrency(
+
+                        Math.round(
+                          entry.value * 10000
+                        )
+
+                      )}
+
+                    </p>
+
+                  )
+                )}
+
+              </div>
+
+            );
+
+          }}
         />
 
         <Line
           type="monotone"
-          dataKey="lowest"
-          stroke="#EF4444"
-          name="Lowest"
-        />
-
-
-        <Line
-          type="monotone"
-          dataKey="average"
-          stroke="#3B82F6"
-          name="Average"
-        />
-
-
-        <Line
-          type="monotone"
-          dataKey="forecast"
-          stroke="#F59E0B"
+          dataKey="historical"
+          stroke="#FFFFFF"
           strokeWidth={3}
           dot={true}
-          name="Forecast"
+          name="Market Price"
         />
 
-      </LineChart>
+        <Line
+          type="monotone"
+          dataKey="linear"
+          stroke="#3B82F6"
+          strokeWidth={2}
+          dot={true}
+          name="Linear Regression"
+        />
 
+        <Line
+          type="monotone"
+          dataKey="forest"
+          stroke="#22C55E"
+          strokeWidth={2}
+          dot={true}
+          name="Random Forest"
+        />
+
+        <Line
+          type="monotone"
+          dataKey="neural"
+          stroke="#EF4444"
+          strokeWidth={2}
+          dot={true}
+          name="Neural Network"
+        />
+
+
+      </LineChart>
+      {neuralModel?.forecast?.length === 0 && (
+
+        <div
+          style={{
+            marginTop: "1rem",
+            padding: "0.75rem",
+            border: "1px solid #4B5563",
+            borderRadius: "8px",
+            backgroundColor: "#1F2937"
+          }}
+        >
+
+          Neural Network Forecast Unavailable
+
+          <br />
+
+          Requires at least 10 historical
+          market snapshots.
+
+          Current Samples:
+
+          {" "}
+
+          {neuralModel?.samples ?? 0}
+
+        </div>
+
+      )}
     </div>
+
+
 
   );
 
