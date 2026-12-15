@@ -593,10 +593,19 @@ function AuctionAnalysis() {
             Recommendation
           </h3>
 
-          <p>
-
+          <p
+            style={{
+              fontSize: "1.5rem",
+              fontWeight: "bold",
+              color:
+                recommendation === "BUY"
+                  ? "#22C55E"
+                  : recommendation === "SELL"
+                    ? "#EF4444"
+                    : "#FACC15"
+            }}
+          >
             {recommendation}
-
           </p>
 
         </div>

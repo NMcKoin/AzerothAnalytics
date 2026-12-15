@@ -56,7 +56,7 @@ scheduler.add_job(
 scheduler.add_job(
     populate_metadata,
     "interval",
-    minutes=30
+    hours=3
 )
 
 print(
