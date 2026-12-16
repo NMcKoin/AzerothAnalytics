@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from sklearn.linear_model import LinearRegression
 from sklearn.ensemble import RandomForestRegressor
 from sklearn.neural_network import MLPRegressor
+from sklearn.metrics import mean_absolute_percentage_error
 import numpy as np
 import random
 from datetime import datetime
@@ -933,411 +934,384 @@ def clear_snapshots():
             "Snapshots cleared"
     }
 
+# ==================================================
+# AZEROTH ANALYTICS
+# PHASE 1: FORECAST ACCURACY
+#
+# Features:
+# - Linear Regression
+# - Random Forest
+# - Neural Network
+# - Historical Backtesting
+# - Mean Absolute Percentage Error (MAPE)
+# - Historical Accuracy Scoring
+# - Seven-Period Forecasting
+#
+# Pricing Source:
+# MarketSnapshot.lowest_buyout
+# ==================================================
+
+
 # --------------------------------------------------
-# Linear Regression Prediction
+# Model Factory
 #
 # Purpose:
-# Uses a Linear Regression model to forecast
-# future market prices.
-#
-# Forecast Horizon:
-# 7 future periods.
-#
-# Confidence:
-# Based on the number of historical
-# market snapshots available.
-#
-# Used By:
-# Forecast Comparison Dashboard
+# Creates a new model instance for training.
 # --------------------------------------------------
+
+def create_prediction_model(model_type):
+
+    if model_type == "linear":
+
+        return LinearRegression()
+
+    elif model_type == "forest":
+
+        return RandomForestRegressor(
+            n_estimators=100,
+            random_state=42
+        )
+
+    elif model_type == "neural":
+
+        return MLPRegressor(
+            hidden_layer_sizes=(20,),
+            activation="relu",
+            max_iter=1000,
+            random_state=42
+        )
+
+    raise ValueError(
+        f"Unknown prediction model: {model_type}"
+    )
+
+
+# --------------------------------------------------
+# Historical Accuracy
+#
+# Purpose:
+# Evaluate a model against historical prices
+# that were excluded from its training data.
+#
+# Method:
+# Chronological holdout backtesting.
+#
+# Metric:
+# Mean Absolute Percentage Error (MAPE)
+# --------------------------------------------------
+
+def calculate_prediction_accuracy(
+    prices,
+    model_type
+):
+
+    minimum_training = (
+        10 if model_type == "neural" else 2
+    )
+
+    total_samples = len(prices)
+
+    # At least one observation must be reserved
+    # for evaluation.
+
+    if total_samples <= minimum_training:
+
+        return {
+            "mape": None,
+            "accuracy": None,
+            "tested_samples": 0
+        }
+
+    # Reserve up to seven recent observations.
+    # Keep the minimum training history intact.
+
+    test_size = min(
+        7,
+        total_samples - minimum_training
+    )
+
+    training_size = total_samples - test_size
+
+    x = np.arange(
+        total_samples
+    ).reshape(-1, 1)
+
+    x_train = x[:training_size]
+
+    x_test = x[training_size:]
+
+    y_train = prices[:training_size]
+
+    y_test = prices[training_size:]
+
+    model = create_prediction_model(
+        model_type
+    )
+
+    model.fit(
+        x_train,
+        y_train
+    )
+
+    predictions = model.predict(
+        x_test
+    )
+
+    # Auction prices cannot be negative.
+
+    predictions = np.maximum(
+        predictions,
+        0
+    )
+
+    # Avoid MAPE division problems
+    # when actual buyout prices are zero.
+
+    valid_mask = (
+        np.isfinite(y_test)
+        & np.isfinite(predictions)
+        & (y_test > 0)
+    )
+
+    valid_actual = y_test[valid_mask]
+
+    valid_predictions = predictions[valid_mask]
+
+    tested_samples = len(valid_actual)
+
+    if tested_samples == 0:
+
+        return {
+            "mape": None,
+            "accuracy": None,
+            "tested_samples": 0
+        }
+
+    mape = (
+        mean_absolute_percentage_error(
+            valid_actual,
+            valid_predictions
+        ) * 100
+    )
+
+    accuracy = max(
+        0,
+        100 - mape
+    )
+
+    return {
+        "mape": round(float(mape), 2),
+        "accuracy": round(float(accuracy), 2),
+        "tested_samples": tested_samples
+    }
+
+
+# --------------------------------------------------
+# Shared Forecast Engine
+#
+# Purpose:
+# Generate future predictions and evaluate
+# the selected forecasting model.
+# --------------------------------------------------
+
+def generate_market_forecast(
+    item_id,
+    model_type,
+    model_name
+):
+
+    db = SessionLocal()
+
+    try:
+
+        snapshots = (
+            db.query(MarketSnapshot)
+            .filter(
+                MarketSnapshot.item_id == item_id
+            )
+            .order_by(
+                MarketSnapshot.timestamp
+            )
+            .all()
+        )
+
+        # Read historical values before
+        # closing the database session.
+
+        prices = np.array(
+            [
+                snapshot.lowest_buyout
+                for snapshot in snapshots
+            ],
+            dtype=float
+        )
+
+    finally:
+
+        db.close()
+
+    samples = len(prices)
+
+    minimum_samples = (
+        10 if model_type == "neural" else 2
+    )
+
+    if samples < minimum_samples:
+
+        return {
+            "item_id": item_id,
+            "samples": samples,
+            "forecast": [],
+            "model": model_name,
+            "confidence": None,
+            "accuracy": None,
+            "mape": None,
+            "tested_samples": 0,
+            "message": "Not enough snapshot data"
+        }
+
+    # Only train on finite, nonnegative
+    # historical price values.
+
+    if not np.all(np.isfinite(prices)) or np.any(
+        prices < 0
+    ):
+
+        return {
+            "item_id": item_id,
+            "samples": samples,
+            "forecast": [],
+            "model": model_name,
+            "confidence": None,
+            "accuracy": None,
+            "mape": None,
+            "tested_samples": 0,
+            "message": "Invalid historical price data"
+        }
+
+    # --------------------------------------------------
+    # Calculate Historical Accuracy
+    # --------------------------------------------------
+
+    evaluation = calculate_prediction_accuracy(
+        prices,
+        model_type
+    )
+
+    # --------------------------------------------------
+    # Train Final Forecast Model
+    # --------------------------------------------------
+
+    x = np.arange(
+        samples
+    ).reshape(-1, 1)
+
+    model = create_prediction_model(
+        model_type
+    )
+
+    model.fit(
+        x,
+        prices
+    )
+
+    # --------------------------------------------------
+    # Generate Seven Future Predictions
+    # --------------------------------------------------
+
+    future_points = np.arange(
+        samples,
+        samples + 7
+    ).reshape(-1, 1)
+
+    predictions = model.predict(
+        future_points
+    )
+
+    forecast = []
+
+    for i, price in enumerate(predictions):
+
+        # Ensure valid, nonnegative forecasts.
+
+        if not np.isfinite(price):
+
+            continue
+
+        predicted_price = max(
+            0,
+            int(round(price))
+        )
+
+        forecast.append({
+            "period": i + 1,
+            "predicted_buyout": predicted_price
+        })
+
+    # --------------------------------------------------
+    # API Response
+    # --------------------------------------------------
+
+    return {
+        "item_id": item_id,
+        "samples": samples,
+        "forecast": forecast,
+        "model": model_name,
+
+        # Backward compatibility with existing UI.
+        # This now represents measured accuracy,
+        # not statistical confidence.
+
+        "confidence": evaluation["accuracy"],
+
+        # New Phase 1 metrics.
+
+        "accuracy": evaluation["accuracy"],
+        "mape": evaluation["mape"],
+        "tested_samples": evaluation["tested_samples"]
+    }
+
+
+# ==================================================
+# MODEL 1: LINEAR REGRESSION
+# ==================================================
+
 @app.get("/market-prediction/{item_id}")
 def market_prediction(item_id: int):
- 
-    db = SessionLocal()
- 
-    snapshots = (
-        db.query(MarketSnapshot)
-        .filter(
-            MarketSnapshot.item_id == item_id
-        )
-        .order_by(
-            MarketSnapshot.timestamp
-        )
-        .all()
-    )
- 
-    db.close()
- 
-    if len(snapshots) < 2:
- 
-        return {
- 
-            "message":
-                "Not enough snapshot data",
- 
-            "forecast":
-                []
- 
-        }
- 
-    # Confidence increases as more
-    # historical market data is collected.
-    confidence = min(
-        len(snapshots) * 5,
-        100
-    )
- 
-    x = np.array(
-        range(len(snapshots))
-    ).reshape(-1, 1)
- 
-    y = np.array(
-        [
-            snapshot.lowest_buyout
-            for snapshot in snapshots
-        ]
-    )
- 
-    model = LinearRegression()
- 
-    model.fit(
-        x,
-        y
-    )
- 
-    future_points = np.array(
-        range(
-            len(snapshots),
-            len(snapshots) + 7
-        )
-    ).reshape(-1, 1)
- 
-    predictions = model.predict(
-        future_points
-    )
- 
-    forecast = []
- 
-    for i, price in enumerate(predictions):
- 
-        forecast.append(
- 
-            {
- 
-                "period":
-                    i + 1,
- 
-                "predicted_buyout":
-                    int(
-                        round(price)
-                    )
- 
-            }
- 
-        )
- 
-    return {
- 
-        "item_id":
-            item_id,
- 
-        "samples":
-            len(snapshots),
- 
-        "forecast":
-            forecast,
- 
-        "model":
-            "Linear Regression",
- 
-        "confidence":
-            confidence
- 
-    }
 
-
-# --------------------------------------------------
-# Random Forest Prediction
-#
-# Purpose:
-# Uses a Random Forest model to forecast
-# future market prices.
-#
-# Forecast Horizon:
-# 7 future periods.
-#
-# Confidence:
-# Based on the number of historical
-# market snapshots available.
-#
-# Used By:
-# Forecast Comparison Dashboard
-# --------------------------------------------------
-@app.get(
-    "/market-prediction-forest/{item_id}"
-)
-def market_prediction_forest(
-    item_id: int
-):
-
-    db = SessionLocal()
-
-    snapshots = (
-        db.query(
-            MarketSnapshot
-        )
-        .filter(
-            MarketSnapshot.item_id
-            == item_id
-        )
-        .order_by(
-            MarketSnapshot.timestamp
-        )
-        .all()
+    return generate_market_forecast(
+        item_id=item_id,
+        model_type="linear",
+        model_name="Linear Regression"
     )
 
-    db.close()
 
-    if len(snapshots) < 2:
+# ==================================================
+# MODEL 2: RANDOM FOREST
+# ==================================================
 
-        return {
+@app.get("/market-prediction-forest/{item_id}")
+def market_prediction_forest(item_id: int):
 
-            "message":
-                "Not enough snapshot data",
-
-            "forecast":
-                []
-
-        }
-
-    confidence = min(
-        len(snapshots) * 5,
-        100
+    return generate_market_forecast(
+        item_id=item_id,
+        model_type="forest",
+        model_name="Random Forest"
     )
 
-    x = np.array(
-        range(len(snapshots))
-    ).reshape(-1, 1)
 
-    y = np.array(
-        [
-            snapshot.lowest_buyout
-            for snapshot in snapshots
-        ]
+# ==================================================
+# MODEL 3: NEURAL NETWORK
+# ==================================================
+
+@app.get("/market-prediction-neural/{item_id}")
+def market_prediction_neural(item_id: int):
+
+    return generate_market_forecast(
+        item_id=item_id,
+        model_type="neural",
+        model_name="Neural Network"
     )
-
-    model = RandomForestRegressor(
-
-        n_estimators=100,
-
-        random_state=42
-
-    )
-
-    model.fit(
-        x,
-        y
-    )
-
-    future_points = np.array(
-        range(
-            len(snapshots),
-            len(snapshots) + 7
-        )
-    ).reshape(-1, 1)
-
-    predictions = model.predict(
-        future_points
-    )
-
-    forecast = []
-
-    for i, price in enumerate(
-        predictions
-    ):
-
-        forecast.append(
-
-            {
-
-                "period":
-                    i + 1,
-
-                "predicted_buyout":
-                    int(
-                        round(price)
-                    )
-
-            }
-
-        )
-
-    return {
-
-        "item_id":
-            item_id,
-
-        "samples":
-            len(snapshots),
-
-        "forecast":
-            forecast,
-
-        "model":
-            "Random Forest",
-
-        "confidence":
-            confidence
-
-    }
-
-# --------------------------------------------------
-# Neural Network Prediction
-#
-# Purpose:
-# Uses a Neural Network model to forecast
-# future market prices.
-#
-# Forecast Horizon:
-# 7 future periods.
-#
-# Confidence:
-# Based on the number of historical
-# market snapshots available.
-#
-# Used By:
-# Forecast Comparison Dashboard
-# --------------------------------------------------
-@app.get(
-    "/market-prediction-neural/{item_id}"
-)
-def market_prediction_neural(
-    item_id: int
-):
-
-    db = SessionLocal()
-
-    snapshots = (
-        db.query(
-            MarketSnapshot
-        )
-        .filter(
-            MarketSnapshot.item_id
-            == item_id
-        )
-        .order_by(
-            MarketSnapshot.timestamp
-        )
-        .all()
-    )
-
-    db.close()
-
-    if len(snapshots) < 10:
-
-        return {
-
-            "message":
-                "Not enough snapshot data for neural network",
-
-            "samples":
-                len(snapshots),
-
-            "forecast":
-                [],
-
-            "model":
-                "Neural Network",
-
-            "confidence":
-                0
-
-        }
-
-    confidence = min(
-        len(snapshots) * 5,
-        100
-    )
-
-    x = np.array(
-        range(len(snapshots))
-    ).reshape(-1, 1)
-
-    y = np.array(
-        [
-            snapshot.lowest_buyout
-            for snapshot in snapshots
-        ]
-    )
-
-    model = MLPRegressor(
-
-        hidden_layer_sizes=(20,),
-
-        activation="relu",
-
-        max_iter=1000,
-
-        random_state=42
-
-    )
-
-    model.fit(
-        x,
-        y
-    )
-
-    future_points = np.array(
-        range(
-            len(snapshots),
-            len(snapshots) + 7
-        )
-    ).reshape(-1, 1)
-
-    predictions = model.predict(
-        future_points
-    )
-
-    forecast = []
-
-    for i, price in enumerate(
-        predictions
-    ):
-
-        forecast.append(
-
-            {
-
-                "period":
-                    i + 1,
-
-                "predicted_buyout":
-                    int(
-                        round(price)
-                    )
-
-            }
-
-        )
-
-    return {
-
-        "item_id":
-            item_id,
-
-        "samples":
-            len(snapshots),
-
-        "forecast":
-            forecast,
-
-        "model":
-            "Neural Network",
-
-        "confidence":
-            confidence
-
-    }
 
 # Returns every stored auction record for a specific item
 @app.get("/auction-item-count/{item_id}")

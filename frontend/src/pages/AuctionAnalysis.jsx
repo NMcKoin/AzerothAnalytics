@@ -942,6 +942,122 @@ function AuctionAnalysis() {
 
       </div>
 
+      {/* --------------------------------------
+    Understanding Your Forecast
+-------------------------------------- */}
+
+      <h2 style={{ marginTop: "2rem" }}>
+        Understanding Your Forecast
+      </h2>
+
+      <div
+        style={{
+          display: "flex",
+          gap: "1rem",
+          flexWrap: "wrap",
+          marginTop: "1rem"
+        }}
+      >
+
+        {/* Price Forecast Explanation */}
+
+        <div
+          style={{
+            border: "1px solid gray",
+            borderRadius: "8px",
+            padding: "1rem",
+            flex: "1 1 250px"
+          }}
+        >
+
+          <h3>Price Forecasts</h3>
+
+          <p>
+            Price forecasts estimate future auction
+            house prices using historical lowest
+            buyout data.
+          </p>
+
+          <p>
+            These predictions represent potential
+            market trends and do not guarantee
+            future prices.
+          </p>
+
+        </div>
+
+        {/* Model Explanation */}
+
+        <div
+          style={{
+            border: "1px solid gray",
+            borderRadius: "8px",
+            padding: "1rem",
+            flex: "1 1 250px"
+          }}
+        >
+
+          <h3>Forecasting Models</h3>
+
+          <p>
+            <strong>Linear Regression:</strong>
+            {" "}
+            Identifies linear trends in
+            historical market prices.
+          </p>
+
+          <p>
+            <strong>Random Forest:</strong>
+            {" "}
+            Uses multiple decision trees
+            to estimate future prices.
+          </p>
+
+          <p>
+            <strong>Neural Network:</strong>
+            {" "}
+            Uses learned patterns to
+            estimate future market behavior.
+          </p>
+
+        </div>
+
+        {/* Confidence Explanation */}
+
+        <div
+          style={{
+            border: "1px solid gray",
+            borderRadius: "8px",
+            padding: "1rem",
+            flex: "1 1 250px"
+          }}
+        >
+
+          <h3>Confidence Levels</h3>
+
+          <p>
+            Confidence represents the amount
+            of historical market data available
+            for a prediction.
+          </p>
+
+          <p>
+            Each historical snapshot contributes
+            5% toward the confidence score,
+            up to a maximum of 100%.
+          </p>
+
+          <p>
+            <strong>Important:</strong>
+            {" "}
+            Confidence reflects data availability,
+            not guaranteed prediction accuracy.
+          </p>
+
+        </div>
+
+      </div>
+
     </div>
 
 
