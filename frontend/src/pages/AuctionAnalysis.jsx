@@ -419,6 +419,53 @@ function AuctionAnalysis() {
 
   }
 
+  // --------------------------------------------------
+  // Forecast Comparison Data
+  //
+  // Purpose:
+  // Prepare model performance metrics
+  // for the Forecast Comparison Dashboard.
+  // --------------------------------------------------
+
+  const modelComparisons = [
+    {
+      name: "Linear Regression",
+      data: linearModel,
+      color: "#3B82F6",
+      minimumSamples: 2
+    },
+    {
+      name: "Random Forest",
+      data: forestModel,
+      color: "#22C55E",
+      minimumSamples: 2
+    },
+    {
+      name: "Neural Network",
+      data: neuralModel,
+      color: "#EF4444",
+      minimumSamples: 10
+    }
+  ].map((model) => {
+    const data = model.data;
+    const samples = data?.samples ?? 0;
+    const accuracy = data?.accuracy;
+    const mape = data?.mape;
+
+    return {
+      ...model,
+      samples,
+      accuracy,
+      mape,
+      testedSamples: data?.tested_samples ?? 0,
+      hasForecast: (data?.forecast?.length ?? 0) > 0,
+      hasAccuracy: Number.isFinite(accuracy),
+      hasMAPE: Number.isFinite(mape),
+      forecastPrice: data?.forecast?.[0]?.predicted_buyout,
+      enoughSamples: samples >= model.minimumSamples
+    };
+  });
+
   return (
 
     <div
@@ -766,11 +813,14 @@ function AuctionAnalysis() {
     Forecast Comparison Dashboard
       -------------------------------------- */}
 
-      <h2
-        style={{
-          marginTop: "2rem"
-        }}
-      >
+      {/* --------------------------------------
+    Forecast Comparison Dashboard
+
+    Phase 1:
+    Historical Accuracy and MAPE
+-------------------------------------- */}
+
+      <h2 style={{ marginTop: "2rem" }}>
         Forecast Comparison
       </h2>
 
@@ -782,168 +832,164 @@ function AuctionAnalysis() {
           marginTop: "1rem"
         }}
       >
+        {modelComparisons.map((model) => (
 
-        {/* Linear Regression */}
+          <div
+            key={model.name}
+            style={{
+              border: `1px solid ${model.color}`,
+              borderRadius: "8px",
+              padding: "1.25rem",
+              flex: "1 1 250px",
+              backgroundColor: "#1F2937"
+            }}
+          >
 
-        <div
-          style={{
-            border: "1px solid gray",
-            borderRadius: "8px",
-            padding: "1rem",
-            minWidth: "250px"
-          }}
-        >
+            <h3 style={{ color: model.color }}>
+              {model.name}
+            </h3>
 
-          <h3>
-            Linear Regression
-          </h3>
+            {model.hasForecast ? (
 
-          <p>
-            Forecast:
-            {" "}
-            {linearModel?.forecast?.[0]
+              <>
 
-              ? formatCurrency(
-                linearModel
-                  .forecast[0]
-                  .predicted_buyout
-              )
+                {/* Forecast Price */}
 
-              : "Unavailable"}
-          </p>
+                <p>
+                  <strong>Forecast:</strong>
+                  {" "}
+                  {formatCurrency(model.forecastPrice)}
+                </p>
 
-          <p>
-            Confidence:
-            {" "}
-            {linearModel?.confidence ?? 0}%
-          </p>
+                {/* Historical Accuracy */}
 
-          <p>
-            Samples:
-            {" "}
-            {linearModel?.samples ?? 0}
-          </p>
+                <p>
+                  <strong>Historical Accuracy:</strong>
+                </p>
 
-        </div>
+                <p
+                  style={{
+                    fontSize: "1.75rem",
+                    fontWeight: "bold",
+                    color: !model.hasAccuracy
+                      ? "#9CA3AF"
+                      : model.accuracy >= 80
+                        ? "#22C55E"
+                        : model.accuracy >= 60
+                          ? "#FACC15"
+                          : "#EF4444"
+                  }}
+                >
+                  {model.hasAccuracy
+                    ? `${model.accuracy.toFixed(2)}%`
+                    : "Unavailable"}
+                </p>
 
-        {/* Random Forest */}
+                {/* Average Prediction Error */}
 
-        <div
-          style={{
-            border: "1px solid gray",
-            borderRadius: "8px",
-            padding: "1rem",
-            minWidth: "250px"
-          }}
-        >
+                <p>
+                  <strong>
+                    Average Prediction Error:
+                  </strong>
+                  {" "}
+                  {model.hasMAPE
+                    ? `${model.mape.toFixed(2)}%`
+                    : "Unavailable"}
+                </p>
 
-          <h3>
-            Random Forest
-          </h3>
+                {/* Historical Snapshots */}
 
-          <p>
-            Forecast:
-            {" "}
-            {forestModel?.forecast?.[0]
+                <p>
+                  <strong>Historical Snapshots:</strong>
+                  {" "}
+                  {model.samples}
+                </p>
 
-              ? formatCurrency(
-                forestModel
-                  .forecast[0]
-                  .predicted_buyout
-              )
+                {/* Evaluated Snapshots */}
 
-              : "Unavailable"}
-          </p>
+                <p>
+                  <strong>Evaluated Snapshots:</strong>
+                  {" "}
+                  {model.testedSamples}
+                </p>
 
-          <p>
-            Confidence:
-            {" "}
-            {forestModel?.confidence ?? 0}%
-          </p>
+                {/* Not Enough Data for Accuracy */}
 
-          <p>
-            Samples:
-            {" "}
-            {forestModel?.samples ?? 0}
-          </p>
+                {!model.hasAccuracy && (
 
-        </div>
+                  <p
+                    style={{
+                      color: "#FACC15",
+                      fontSize: "0.9rem"
+                    }}
+                  >
+                    Additional historical data is
+                    required to evaluate accuracy.
+                  </p>
 
-        {/* Neural Network */}
-
-        <div
-          style={{
-            border: "1px solid gray",
-            borderRadius: "8px",
-            padding: "1rem",
-            minWidth: "250px"
-          }}
-        >
-
-          <h3>
-            Neural Network
-          </h3>
-
-          {neuralModel?.forecast?.length > 0 ? (
-
-            <>
-
-              <p>
-                Forecast:
-                {" "}
-                {formatCurrency(
-                  neuralModel
-                    .forecast[0]
-                    .predicted_buyout
                 )}
-              </p>
 
-              <p>
-                Confidence:
-                {" "}
-                {neuralModel?.confidence ?? 0}%
-              </p>
+              </>
 
-              <p>
-                Samples:
-                {" "}
-                {neuralModel?.samples ?? 0}
-              </p>
+            ) : (
 
-            </>
+              <>
 
-          ) : (
+                {/* Unavailable Forecast */}
 
-            <>
+                <p>
+                  <strong>Forecast:</strong>
+                  {" "}
+                  Unavailable
+                </p>
 
-              <p>
-                Forecast:
-                {" "}
-                Unavailable
-              </p>
+                <p style={{ color: "#FACC15" }}>
+                  {model.enoughSamples
+                    ? (
+                      model.data?.message ||
+                      "Forecast could not be generated."
+                    )
+                    : "Insufficient historical market data."}
+                </p>
 
-              <p>
-                Requires:
-                {" "}
-                10 Samples
-              </p>
+                {/* Required Snapshots */}
 
-              <p>
-                Current Samples:
-                {" "}
-                {neuralModel?.samples ?? 0}
-              </p>
+                <p>
+                  <strong>Required Snapshots:</strong>
+                  {" "}
+                  {model.minimumSamples}
+                </p>
 
-            </>
+                {/* Current Snapshots */}
 
-          )}
+                <p>
+                  <strong>Current Snapshots:</strong>
+                  {" "}
+                  {model.samples}
+                </p>
 
-        </div>
+                <p>
+                  <strong>Historical Accuracy:</strong>
+                  {" "}
+                  Unavailable
+                </p>
 
+              </>
+
+            )}
+
+          </div>
+
+        ))}
       </div>
 
       {/* --------------------------------------
     Understanding Your Forecast
+
+    Purpose:
+    Explain forecasting methodology,
+    model behavior, and historical
+    prediction accuracy.
 -------------------------------------- */}
 
       <h2 style={{ marginTop: "2rem" }}>
@@ -959,99 +1005,229 @@ function AuctionAnalysis() {
         }}
       >
 
-        {/* Price Forecast Explanation */}
+        {/* --------------------------------------
+      Price Forecast Explanation
+  -------------------------------------- */}
 
         <div
           style={{
             border: "1px solid gray",
             borderRadius: "8px",
-            padding: "1rem",
-            flex: "1 1 250px"
+            padding: "1.25rem",
+            flex: "1 1 250px",
+            backgroundColor: "#1F2937"
           }}
         >
 
-          <h3>Price Forecasts</h3>
+          <h3 style={{ color: "#FACC15" }}>
+            Price Forecasts
+          </h3>
 
           <p>
-            Price forecasts estimate future auction
-            house prices using historical lowest
-            buyout data.
+            Azeroth Analytics predicts future
+            auction house prices using historical
+            lowest buyout data.
+          </p>
+
+          <p>
+            Each forecasting model generates
+            seven future price estimates based
+            on previously collected market snapshots.
           </p>
 
           <p>
             These predictions represent potential
-            market trends and do not guarantee
+            market trends rather than guaranteed
             future prices.
+          </p>
+
+          <p>
+            <strong>Expected Profit:</strong>
+            {" "}
+            Represents the difference between
+            the current lowest buyout and the
+            average next-period prediction
+            across available models.
+          </p>
+
+          <p>
+            <strong>Market Recommendation:</strong>
+            {" "}
+            BUY indicates a predicted price increase
+            greater than 5%, SELL indicates a
+            predicted decrease greater than 5%,
+            and HOLD indicates neither threshold
+            has been reached.
           </p>
 
         </div>
 
-        {/* Model Explanation */}
+
+        {/* --------------------------------------
+      Forecasting Model Explanation
+  -------------------------------------- */}
 
         <div
           style={{
             border: "1px solid gray",
             borderRadius: "8px",
-            padding: "1rem",
-            flex: "1 1 250px"
+            padding: "1.25rem",
+            flex: "1 1 250px",
+            backgroundColor: "#1F2937"
           }}
         >
 
-          <h3>Forecasting Models</h3>
+          <h3 style={{ color: "#3B82F6" }}>
+            Forecasting Models
+          </h3>
 
           <p>
-            <strong>Linear Regression:</strong>
-            {" "}
-            Identifies linear trends in
+            Azeroth Analytics uses three
+            forecasting models to analyze
             historical market prices.
           </p>
 
           <p>
-            <strong>Random Forest:</strong>
+            <strong style={{ color: "#3B82F6" }}>
+              Linear Regression:
+            </strong>
+            {" "}
+            Identifies linear price trends
+            and projects them into future periods.
+          </p>
+
+          <p>
+            <strong style={{ color: "#22C55E" }}>
+              Random Forest:
+            </strong>
             {" "}
             Uses multiple decision trees
-            to estimate future prices.
+            to estimate prices based on
+            historical market observations.
           </p>
 
           <p>
-            <strong>Neural Network:</strong>
+            <strong style={{ color: "#EF4444" }}>
+              Neural Network:
+            </strong>
             {" "}
-            Uses learned patterns to
-            estimate future market behavior.
-          </p>
-
-        </div>
-
-        {/* Confidence Explanation */}
-
-        <div
-          style={{
-            border: "1px solid gray",
-            borderRadius: "8px",
-            padding: "1rem",
-            flex: "1 1 250px"
-          }}
-        >
-
-          <h3>Confidence Levels</h3>
-
-          <p>
-            Confidence represents the amount
-            of historical market data available
-            for a prediction.
+            Learns patterns from historical
+            prices using interconnected
+            computational layers.
           </p>
 
           <p>
-            Each historical snapshot contributes
-            5% toward the confidence score,
-            up to a maximum of 100%.
+            The Neural Network requires at least
+            10 historical snapshots to generate
+            predictions.
+          </p>
+
+          <p>
+            Its training data is normalized
+            to improve numerical stability,
+            while forecast results are returned
+            in their original copper values.
           </p>
 
           <p>
             <strong>Important:</strong>
             {" "}
-            Confidence reflects data availability,
-            not guaranteed prediction accuracy.
+            Different models may produce
+            different predictions because
+            they analyze historical pricing
+            patterns differently.
+          </p>
+
+        </div>
+
+
+        {/* --------------------------------------
+      Historical Accuracy Explanation
+  -------------------------------------- */}
+
+        <div
+          style={{
+            border: "1px solid gray",
+            borderRadius: "8px",
+            padding: "1.25rem",
+            flex: "1 1 250px",
+            backgroundColor: "#1F2937"
+          }}
+        >
+
+          <h3 style={{ color: "#22C55E" }}>
+            Historical Accuracy
+          </h3>
+
+          <p>
+            Historical Accuracy measures how
+            closely a forecasting model
+            predicted previously observed
+            market prices.
+          </p>
+
+          <p>
+            Models are trained using earlier
+            historical snapshots and evaluated
+            against more recent snapshots
+            excluded from their training data.
+          </p>
+
+          <p>
+            <strong>
+              Mean Absolute Percentage Error (MAPE):
+            </strong>
+            {" "}
+            Measures the average percentage
+            difference between predicted
+            and actual market prices.
+          </p>
+
+          <p>
+            <strong>
+              Historical Accuracy Formula:
+            </strong>
+          </p>
+
+          <p
+            style={{
+              fontSize: "1.1rem",
+              fontWeight: "bold",
+              color: "#22C55E"
+            }}
+          >
+            Accuracy = max(0, 100% - MAPE)
+          </p>
+
+          <p>
+            Lower prediction errors produce
+            higher historical accuracy scores.
+          </p>
+
+          <p>
+            <strong>
+              Evaluated Snapshots:
+            </strong>
+            {" "}
+            Represents the number of historical
+            prices used to evaluate model
+            performance.
+          </p>
+
+          <p>
+            Actual prices of zero are excluded
+            from percentage-error calculations.
+            Accuracy may be unavailable when
+            insufficient evaluation data exists.
+          </p>
+
+          <p>
+            <strong>Important:</strong>
+            {" "}
+            Historical Accuracy is a
+            retrospective performance score,
+            not a statistical confidence level
+            or guarantee of future accuracy.
           </p>
 
         </div>

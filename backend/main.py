@@ -7,6 +7,9 @@ from sklearn.linear_model import LinearRegression
 from sklearn.ensemble import RandomForestRegressor
 from sklearn.neural_network import MLPRegressor
 from sklearn.metrics import mean_absolute_percentage_error
+from sklearn.preprocessing import StandardScaler
+from sklearn.pipeline import make_pipeline
+from sklearn.compose import TransformedTargetRegressor
 import numpy as np
 import random
 from datetime import datetime
@@ -953,17 +956,32 @@ def clear_snapshots():
 
 
 # --------------------------------------------------
-# Model Factory
+# Prediction Model Factory
 #
 # Purpose:
-# Creates a new model instance for training.
+# Creates forecasting models.
+#
+# Neural Network:
+# Scales input features and target prices
+# to improve model training.
+#
+# Predictions are automatically converted
+# back into their original copper values.
 # --------------------------------------------------
 
 def create_prediction_model(model_type):
 
+    # ----------------------------------------------
+    # Linear Regression
+    # ----------------------------------------------
+
     if model_type == "linear":
 
         return LinearRegression()
+
+    # ----------------------------------------------
+    # Random Forest
+    # ----------------------------------------------
 
     elif model_type == "forest":
 
@@ -972,19 +990,39 @@ def create_prediction_model(model_type):
             random_state=42
         )
 
+    # ----------------------------------------------
+    # Neural Network
+    # ----------------------------------------------
+
     elif model_type == "neural":
 
-        return MLPRegressor(
-            hidden_layer_sizes=(20,),
-            activation="relu",
-            max_iter=1000,
-            random_state=42
+        neural_pipeline = make_pipeline(
+
+            # Normalize snapshot indices.
+            StandardScaler(),
+
+            # Neural Network model.
+            MLPRegressor(
+                hidden_layer_sizes=(20,),
+                activation="relu",
+                max_iter=1000,
+                random_state=42
+            )
+        )
+
+        # Normalize auction prices during training.
+        #
+        # Predictions are automatically converted
+        # back into their original price scale.
+
+        return TransformedTargetRegressor(
+            regressor=neural_pipeline,
+            transformer=StandardScaler()
         )
 
     raise ValueError(
         f"Unknown prediction model: {model_type}"
     )
-
 
 # --------------------------------------------------
 # Historical Accuracy
