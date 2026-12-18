@@ -109,3 +109,7 @@ class ItemMetadata(Base):
         String,
         nullable=True
     )
+    last_external_lookup = Column(
+         DateTime,
+         nullable=True
+    )
