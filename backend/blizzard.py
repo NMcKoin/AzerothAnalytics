@@ -173,66 +173,126 @@ def search_items(search_term):
 # Item Name Lookup
 #
 # Purpose:
-# Retrieves item metadata from Blizzard and
-# returns the item name.
+# Retrieves complete item metadata from Blizzard.
+#
+# Features:
+# - Item name lookup
+# - Item classification data
+# - Response caching
+# - HTTP error handling
+# - Request timeout protection
 #
 # Used By:
 # Market Explorer
 # Tracked Auctions
 # Dashboard displays
+# Metadata Population
 # --------------------------------------------------
+
 def get_item_name(item_id):
 
+    # Return cached metadata if available.
     if item_id in ITEM_NAME_CACHE:
 
         return ITEM_NAME_CACHE[item_id]
 
     token = get_access_token()
 
-    response = requests.get(
-        f"https://us.api.blizzard.com/data/wow/item/{item_id}",
-        headers={
-            "Authorization": f"Bearer {token}"
-        },
-        params={
-            "namespace": "static-forever-us",
-            "locale": "en_US"
-        }
-    )
+    try:
 
-    data = response.json()
+        response = requests.get(
+            f"https://us.api.blizzard.com/data/wow/item/{item_id}",
+            headers={
+                "Authorization": f"Bearer {token}"
+            },
+            params={
+                "namespace": "static-forever-us",
+                "locale": "en_US"
+            },
+            timeout=15
+        )
 
-    ITEM_NAME_CACHE[item_id] = data
+        # Raise an exception for HTTP errors.
+        response.raise_for_status()
 
-    return data
+        data = response.json()
+
+        # Cache only successful responses.
+        ITEM_NAME_CACHE[item_id] = data
+
+        return data
+
+    except requests.exceptions.RequestException as e:
+
+        print(
+            f"Item Lookup Error "
+            f"{item_id}: {e}"
+        )
+
+        raise
 
 
-# Retrieves Item Icon Media for a given item ID from the Blizzard API
+# --------------------------------------------------
+# Item Media Lookup
+#
+# Purpose:
+# Retrieves item icons from Blizzard.
+#
+# Features:
+# - Item media retrieval
+# - Response caching
+# - HTTP error handling
+# - Request timeout protection
+#
+# Used By:
+# Dashboard displays
+# Market Explorer
+# Metadata Population
+# --------------------------------------------------
+
 def get_item_media(item_id):
 
+    # Return cached media if available.
     if item_id in ITEM_MEDIA_CACHE:
 
         return ITEM_MEDIA_CACHE[item_id]
 
     token = get_access_token()
 
-    response = requests.get(
-        f"https://us.api.blizzard.com/data/wow/media/item/{item_id}",
-        headers={
-            "Authorization":
-                f"Bearer {token}"
-        },
-        params={
-            "namespace": "static-forever-us",
-            "locale": "en_US"
-        }
-    )
+    try:
 
-    data = response.json()
+        response = requests.get(
+            f"https://us.api.blizzard.com/data/wow/media/item/{item_id}",
+            headers={
+                "Authorization": f"Bearer {token}"
+            },
+            params={
+                "namespace": "static-forever-us",
+                "locale": "en_US"
+            },
+            timeout=15
+        )
 
-    ITEM_MEDIA_CACHE[item_id] = data
+        # Raise an exception for HTTP errors.
+        response.raise_for_status()
 
-    return data
+        data = response.json()
+
+        # Cache only successful responses.
+        ITEM_MEDIA_CACHE[item_id] = data
+
+        return data
+
+    except requests.exceptions.RequestException as e:
+
+        print(
+            f"Item Media Error "
+            f"{item_id}: {e}"
+        )
+
+        raise
+
+    
 # --------------------------------------------------
 # Ruleset Index
 #

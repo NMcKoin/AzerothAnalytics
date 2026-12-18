@@ -91,3 +91,21 @@ class ItemMetadata(Base):
     item_icon = Column(
         String
     )
+
+    item_class_id = Column(
+        Integer,
+        nullable=True
+    )
+    item_class_name = Column(
+        String,
+        nullable=True
+    )
+
+    item_subclass_id = Column( 
+        Integer, 
+        nullable=True
+    )
+    item_subclass_name = Column(
+        String,
+        nullable=True
+    )
