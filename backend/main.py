@@ -755,11 +755,15 @@ def market_history(item_id: int):
 # Includes:
 # - Item Name
 # - Item Icon
-# - Average Price
+# - Lowest Buyout Price
 # - Listing Count
+# - Item Class and Subclass
 #
 # Supports:
-# Frontend pagination.
+# - Frontend pagination
+# - Minimum listing filtering
+# - Item class filtering
+# - Item subclass filtering
 #
 # Used By:
 # Market Explorer page.
@@ -767,159 +771,368 @@ def market_history(item_id: int):
 def market_explorer(
     skip: int = 0,
     limit: int = 25,
-    minimum_listings: int = 0
+    minimum_listings: int = 0,
+    item_class_id: int | None = None,
+    item_subclass_id: int | None = None
 ):
 
     db = SessionLocal()
 
-    latest_snapshots = (
-        db.query(
-            MarketSnapshot
-        )
-        .order_by(
-            MarketSnapshot.timestamp.desc()
-        )
-        .all()
-    )
+    try:
 
-    seen = set()
-
-    unique_markets = []
-
-    for market in latest_snapshots:
-
-        if market.item_id in seen:
-            continue
-
-        seen.add(
-            market.item_id
-        )
-
-        unique_markets.append(
-            market
-        )
-
-    # ----------------------------------------
-    # Apply listing filter BEFORE pagination
-    # ----------------------------------------
-    unique_markets = [
-
-        market
-
-        for market in unique_markets
-
-        if market.listing_count
-        >= minimum_listings
-
-    ]
-
-    paged_markets = unique_markets[
-        skip:
-        skip + limit
-    ]
-
-    results = []
-
-    for market in paged_markets:
-
-        metadata = (
+        latest_snapshots = (
             db.query(
-                ItemMetadata
+                MarketSnapshot
             )
-            .filter(
-                ItemMetadata.item_id
-                == market.item_id
+            .order_by(
+                MarketSnapshot.timestamp.desc()
             )
-            .first()
+            .all()
         )
 
-        if metadata is None:
+        seen = set()
+        unique_markets = []
 
-            name = (
-                f"Item {market.item_id}"
+        # ----------------------------------------
+        # Keep Latest Snapshot Per Item
+        # ----------------------------------------
+
+        for market in latest_snapshots:
+
+            if market.item_id in seen:
+                continue
+
+            seen.add(
+                market.item_id
             )
 
-            icon = None
+            unique_markets.append(
+                market
+            )
 
-            try:
+        # ----------------------------------------
+        # Apply Listing Filter
+        # ----------------------------------------
 
-                item_data = get_item_name(
-                    market.item_id
+        unique_markets = [
+            market
+            for market in unique_markets
+            if market.listing_count >= minimum_listings
+        ]
+
+        # ----------------------------------------
+        # Apply Item Classification Filters
+        #
+        # Purpose:
+        # Filter markets using cached item
+        # classifications before pagination.
+        # ----------------------------------------
+
+        if (
+            item_class_id is not None
+            or item_subclass_id is not None
+        ):
+
+            filtered_markets = []
+
+            for market in unique_markets:
+
+                metadata = (
+                    db.query(ItemMetadata)
+                    .filter(
+                        ItemMetadata.item_id
+                        == market.item_id
+                    )
+                    .first()
                 )
 
-                name = item_data.get(
-                    "name",
-                    name
-                )
+                if metadata is None:
+                    continue
 
-            except:
-                pass
+                # --------------------------------
+                # Filter Item Class
+                # --------------------------------
 
-            try:
-
-                media_data = get_item_media(
-                    market.item_id
-                )
-
-                for asset in media_data.get(
-                    "assets",
-                    []
+                if (
+                    item_class_id is not None
+                    and metadata.item_class_id
+                    != item_class_id
                 ):
+                    continue
 
-                    if (
-                        asset.get("key")
-                        == "icon"
+                # --------------------------------
+                # Filter Item Subclass
+                # --------------------------------
+
+                if (
+                    item_subclass_id is not None
+                    and metadata.item_subclass_id
+                    != item_subclass_id
+                ):
+                    continue
+
+                filtered_markets.append(
+                    market
+                )
+
+            unique_markets = filtered_markets
+
+        # ----------------------------------------
+        # Apply Pagination After Filtering
+        # ----------------------------------------
+
+        paged_markets = unique_markets[
+            skip:
+            skip + limit
+        ]
+
+        results = []
+
+        # ----------------------------------------
+        # Build Market Explorer Results
+        # ----------------------------------------
+
+        for market in paged_markets:
+
+            metadata = (
+                db.query(ItemMetadata)
+                .filter(
+                    ItemMetadata.item_id
+                    == market.item_id
+                )
+                .first()
+            )
+
+            # ------------------------------------
+            # Create Missing Metadata
+            # ------------------------------------
+
+            if metadata is None:
+
+                name = (
+                    f"Item {market.item_id}"
+                )
+
+                icon = None
+
+                try:
+
+                    item_data = get_item_name(
+                        market.item_id
+                    )
+
+                    name = item_data.get(
+                        "name",
+                        name
+                    )
+
+                except Exception:
+                    pass
+
+                try:
+
+                    media_data = get_item_media(
+                        market.item_id
+                    )
+
+                    for asset in media_data.get(
+                        "assets",
+                        []
                     ):
 
-                        icon = (
-                            asset.get(
+                        if asset.get("key") == "icon":
+
+                            icon = asset.get(
                                 "value"
                             )
-                        )
 
-                        break
+                            break
 
-            except:
-                pass
+                except Exception:
+                    pass
 
-            metadata = ItemMetadata(
+                metadata = ItemMetadata(
+                    item_id=market.item_id,
+                    item_name=name,
+                    item_icon=icon
+                )
 
-                item_id=market.item_id,
+                db.add(
+                    metadata
+                )
 
-                item_name=name,
+                db.commit()
 
-                item_icon=icon
+            # ------------------------------------
+            # Add Market Result
+            # ------------------------------------
 
+            results.append({
+
+                "item_id":
+                    market.item_id,
+
+                "name":
+                    metadata.item_name,
+
+                "icon":
+                    metadata.item_icon,
+
+                "average_buyout":
+                    market.lowest_buyout,
+
+                "listing_count":
+                    market.listing_count,
+
+                "item_class_id":
+                    metadata.item_class_id,
+
+                "item_class_name":
+                    metadata.item_class_name,
+
+                "item_subclass_id":
+                    metadata.item_subclass_id,
+
+                "item_subclass_name":
+                    metadata.item_subclass_name
+
+            })
+
+        return results
+
+    finally:
+        db.close()
+
+
+# --------------------------------------------------
+# Market Classifications
+#
+# Purpose:
+# Return available item classes and subclasses
+# for Market Explorer filtering.
+#
+# Features:
+# - Retrieve classifications from cached metadata
+# - Group subclasses under their item class
+# - Remove duplicate classifications
+# - Exclude missing classification IDs
+# - Sort classes and subclasses alphabetically
+# - Avoid external API requests
+#
+# Used By:
+# Market Explorer classification dropdowns.
+# --------------------------------------------------
+
+@app.get("/market-classifications")
+def market_classifications():
+
+    db = SessionLocal()
+
+    try:
+
+        # ----------------------------------------
+        # Retrieve Cached Classifications
+        # ----------------------------------------
+
+        classifications = (
+            db.query(
+                ItemMetadata.item_class_id,
+                ItemMetadata.item_class_name,
+                ItemMetadata.item_subclass_id,
+                ItemMetadata.item_subclass_name
+            )
+            .filter(
+                ItemMetadata.item_class_id.isnot(None),
+                ItemMetadata.item_class_name.isnot(None)
+            )
+            .distinct()
+            .all()
+        )
+
+        # ----------------------------------------
+        # Group Subclasses Under Item Classes
+        # ----------------------------------------
+
+        classes = {}
+
+        for classification in classifications:
+
+            class_id = (
+                classification.item_class_id
             )
 
-            db.add(
-                metadata
+            class_name = (
+                classification.item_class_name
             )
 
-            db.commit()
+            subclass_id = (
+                classification.item_subclass_id
+            )
 
-        results.append({
+            subclass_name = (
+                classification.item_subclass_name
+            )
 
-            "item_id":
-                market.item_id,
+            # ------------------------------------
+            # Create Class Entry
+            # ------------------------------------
 
-            "name":
-                metadata.item_name,
+            if class_id not in classes:
 
-            "icon":
-                metadata.item_icon,
+                classes[class_id] = {
+                    "id": class_id,
+                    "name": class_name,
+                    "subclasses": {}
+                }
 
-            "average_buyout":
-                market.lowest_buyout,
+            # ------------------------------------
+            # Add Valid Subclasses
+            # ------------------------------------
 
-            "listing_count":
-                market.listing_count
+            if (
+                subclass_id is not None
+                and subclass_name
+            ):
 
-        })
+                classes[class_id][
+                    "subclasses"
+                ][subclass_id] = {
+                    "id": subclass_id,
+                    "name": subclass_name
+                }
 
-    db.close()
+        # ----------------------------------------
+        # Format and Sort Results
+        # ----------------------------------------
 
-    return results
+        results = []
+
+        for item_class in classes.values():
+
+            subclasses = sorted(
+                item_class["subclasses"].values(),
+                key=lambda subclass: (
+                    subclass["name"].lower()
+                )
+            )
+
+            results.append({
+                "id": item_class["id"],
+                "name": item_class["name"],
+                "subclasses": subclasses
+            })
+
+        results.sort(
+            key=lambda item_class: (
+                item_class["name"].lower()
+            )
+        )
+
+        return results
+
+    finally:
+
+        db.close()
 
 # Removes all snapshot data from the DB
 @app.get("/clear-snapshots")
