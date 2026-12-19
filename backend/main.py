@@ -70,9 +70,68 @@ def blizzard_item(item_id: int):
 @app.get("/blizzard/search/{search_term}")
 def blizzard_search(search_term: str):
 
-    #debugging statement to check if the search data is being retrieved correctly
+    # Debugging statement to verify search requests.
     print(f"Request received: {search_term}")
-    return search_items(search_term)
+
+    # ----------------------------------------------
+    # Retrieve Blizzard Search Results
+    # ----------------------------------------------
+
+    results = search_items(search_term)
+
+    if not isinstance(results, list):
+        return results
+
+    db = SessionLocal()
+
+    try:
+
+        # ------------------------------------------
+        # Add Market Pricing to Search Results
+        # ------------------------------------------
+
+        for item in results:
+
+            item_id = item.get("id")
+
+            if item_id is None:
+                item["current_price"] = None
+                continue
+
+            # --------------------------------------
+            # Retrieve Latest Market Snapshot
+            # --------------------------------------
+
+            latest_snapshot = (
+                db.query(MarketSnapshot)
+                .filter(
+                    MarketSnapshot.item_id == item_id
+                )
+                .order_by(
+                    MarketSnapshot.timestamp.desc()
+                )
+                .first()
+            )
+
+            # --------------------------------------
+            # Use Lowest Buyout Price
+            # --------------------------------------
+
+            if latest_snapshot:
+
+                item["current_price"] = (
+                    latest_snapshot.lowest_buyout
+                )
+
+            else:
+
+                item["current_price"] = None
+
+        return results
+
+    finally:
+
+        db.close()
 
 
 # Returns the total number of auction records

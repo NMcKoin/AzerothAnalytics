@@ -1,5 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { NavLink, useNavigate } from "react-router-dom";
+import {
+  NavLink,
+  useNavigate,
+  useLocation
+} from "react-router-dom";
+
+import azerothLogo from "../assets/AzerothAnalyticsIcon.png";
 import axios from "axios";
 
 // --------------------------------------------------
@@ -25,7 +31,7 @@ import axios from "axios";
 function Navbar() {
 
   const navigate = useNavigate();
-
+  const location = useLocation();
   // ----------------------------------------------
   // Search State
   // ----------------------------------------------
@@ -279,6 +285,52 @@ function Navbar() {
 
   };
 
+  // ----------------------------------------------
+  // Navigate to Item of the Day
+  //
+  // Purpose:
+  // Scroll to the featured item on the Home page
+  // from anywhere in the application.
+  // ----------------------------------------------
+
+  const openItemOfTheDay = async () => {
+
+    try {
+
+      const response = await axios.get(
+        "http://127.0.0.1:8000/item-of-the-day"
+      );
+
+      const itemId = response.data?.item_id;
+
+      if (itemId == null) {
+
+        console.error(
+          "Item of the Day is unavailable."
+        );
+
+        return;
+
+      }
+
+      clearSearch();
+
+      navigate(
+        `/auction/${itemId}`
+      );
+
+    } catch (error) {
+
+      console.error(
+        "Failed to load Item of the Day:",
+        error
+      );
+
+    }
+
+  };
+
+
   return (
 
     <nav
@@ -300,20 +352,45 @@ function Navbar() {
     >
 
       {/* ----------------------------------------
-          Application Branding
-      ---------------------------------------- */}
+    Application Branding
+---------------------------------------- */}
 
       <NavLink
         to="/"
         style={{
-          color: "#F5C76A",
-          textDecoration: "none",
-          fontSize: "1.4rem",
-          fontWeight: "700",
-          letterSpacing: "0.5px"
+          display: "flex",
+          alignItems: "center",
+          gap: "1rem",
+          textDecoration: "none"
         }}
       >
-        Azeroth Analytics
+
+        {/* Application Logo */}
+
+        <img
+          src={azerothLogo}
+          alt="Azeroth Analytics Logo"
+          style={{
+            width: "72px",
+            height: "72px",
+            objectFit: "contain"
+          }}
+        />
+
+        {/* Application Title */}
+
+        <span
+          style={{
+            color: "#F5C76A",
+            fontSize: "2rem",
+            fontWeight: "800",
+            letterSpacing: "0.5px",
+            whiteSpace: "nowrap"
+          }}
+        >
+          Azeroth Analytics
+        </span>
+
       </NavLink>
 
       {/* ----------------------------------------
@@ -343,6 +420,22 @@ function Navbar() {
         >
           Market Explorer
         </NavLink>
+
+        <button
+          type="button"
+          onClick={openItemOfTheDay}
+          style={{
+            background: "transparent",
+            border: "1px solid transparent",
+            color: "#C8CDD6",
+            fontWeight: "500",
+            padding: "0.65rem 1rem",
+            borderRadius: "6px",
+            boxShadow: "none"
+          }}
+        >
+          ⭐ Item of the Day
+        </button>
 
       </div>
 
