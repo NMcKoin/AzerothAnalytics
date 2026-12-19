@@ -1,79 +1,82 @@
-// React state management
 import { useState, useEffect } from "react";
-
-// Handles HTTP requests to the backend
 import axios from "axios";
 
-// React Router for navigation and routing
-import { useNavigate } from "react-router-dom";
+import {
+  useNavigate,
+  useSearchParams
+} from "react-router-dom";
 
-import { formatCurrency } from "./utility"
+import { formatCurrency } from "./utility";
+
+// --------------------------------------------------
+// Azeroth Analytics Home Page
+//
+// Purpose:
+// Displays the Item of the Day and Blizzard
+// search results from the global navigation.
+//
+// Features:
+// - Item of the Day
+// - Global keyword search results
+// - Item icons and information
+// - Market Analysis navigation
+// - Search loading and empty states
+// --------------------------------------------------
 
 function App() {
 
-  // React Router's navigation hook for programmatic navigation
-  const navigate =
-    useNavigate();
+  const navigate = useNavigate();
 
-  // Stores user input for item search
-  const [searchTerm,
-    setSearchTerm] =
-    useState("");
+  // ----------------------------------------------
+  // Global Search Keyword
+  //
+  // Purpose:
+  // Reads the keyword submitted through
+  // the navigation bar.
+  // ----------------------------------------------
 
-  // Stores Blizzard API search results
-  const [blizzardResults,
-    setBlizzardResults] =
-    useState([]);
+  const [searchParams] = useSearchParams();
+
+  const globalSearchTerm = (
+    searchParams.get("search") || ""
+  );
+
+  // ----------------------------------------------
+  // Page State
+  // ----------------------------------------------
+
+  const [blizzardResults, setBlizzardResults] = useState([]);
 
   const [itemOfTheDay, setItemOfTheDay] = useState(null);
+
+  const [isSearching, setIsSearching] = useState(false);
+
+  const [searchError, setSearchError] = useState("");
+
+  // ----------------------------------------------
+  // Load Item of the Day
+  //
+  // Purpose:
+  // Retrieves the featured item from the
+  // backend when the Home page loads.
+  // ----------------------------------------------
+
   useEffect(() => {
 
-    const loadItemOfTheDay =
-      async () => {
-
-        try {
-
-          const response =
-            await axios.get(
-              "http://127.0.0.1:8000/item-of-the-day"
-            );
-
-          setItemOfTheDay(
-            response.data
-          );
-
-        } catch (error) {
-
-          console.error(
-            error
-          );
-
-        }
-
-      };
-
-    loadItemOfTheDay();
-
-  }, []);
-
-  // Function to search for items using the Blizzard API
-  const searchBlizzard =
-    async () => {
+    const loadItemOfTheDay = async () => {
 
       try {
 
-        const response =
-          await axios.get(
-            `http://127.0.0.1:8000/blizzard/search/${searchTerm}`
-          );
-
-        setBlizzardResults(
-          response.data
+        const response = await axios.get(
+          "http://127.0.0.1:8000/item-of-the-day"
         );
+
+        setItemOfTheDay(response.data);
 
       } catch (error) {
 
         console.error(
+          "Failed to load Item of the Day:",
           error
         );
 
@@ -81,72 +84,120 @@ function App() {
 
     };
 
+    loadItemOfTheDay();
+
+  }, []);
+
+  // ----------------------------------------------
+  // Load Blizzard Search Results
+  //
+  // Purpose:
+  // Automatically retrieves matching items
+  // whenever the global keyword changes.
+  // ----------------------------------------------
+
+  useEffect(() => {
+
+    const keyword = globalSearchTerm.trim();
+
+    if (!keyword) {
+
+      setBlizzardResults([]);
+      setSearchError("");
+      setIsSearching(false);
+
+      return;
+
+    }
+
+    let cancelled = false;
+
+    const loadSearchResults = async () => {
+
+      setIsSearching(true);
+      setSearchError("");
+      setBlizzardResults([]);
+
+      try {
+
+        const response = await axios.get(
+          `http://127.0.0.1:8000/blizzard/search/${encodeURIComponent(keyword)}`
+        );
+
+        if (!cancelled) {
+
+          setBlizzardResults(
+            Array.isArray(response.data)
+              ? response.data
+              : []
+          );
+
+        }
+
+      } catch (error) {
+
+        if (!cancelled) {
+
+          console.error(
+            "Blizzard search failed:",
+            error
+          );
+
+          setSearchError(
+            "Unable to retrieve search results."
+          );
+
+        }
+
+      } finally {
+
+        if (!cancelled) {
+          setIsSearching(false);
+        }
+
+      }
+
+    };
+
+    loadSearchResults();
+
+    return () => {
+      cancelled = true;
+    };
+
+  }, [globalSearchTerm]);
+
   return (
 
     <div
       style={{
-        padding: "2rem"
+        padding: "2rem",
+        width: "100%"
       }}
     >
+
+      {/* ----------------------------------------
+          Page Heading
+      ---------------------------------------- */}
 
       <h1>
         Azeroth Analytics
       </h1>
 
-      {/* User search controls */}
+      {/* ----------------------------------------
+          Item of the Day
+      ---------------------------------------- */}
 
-      <input
-        type="text"
-        placeholder="Search Item"
-        value={searchTerm}
-        onChange={(e) =>
-          setSearchTerm(
-            e.target.value
-          )
-        }
-      />
-
-      <button
-        onClick={searchBlizzard}
-      >
-        Search
-      </button>
-
-      {/* Opens the market explorer page */}
-
-      <button
-        onClick={() =>
-          navigate(
-            "/markets"
-          )
-        }
-        style={{
-          marginLeft: "1rem"
-        }}
-      >
-        Market Explorer
-      </button>
       {itemOfTheDay && (
 
         <div
           style={{
-            border:
-              "2px solid gold",
-
-            borderRadius:
-              "12px",
-
-            padding:
-              "1rem",
-
-            marginTop:
-              "2rem",
-
-            marginBottom:
-              "2rem",
-
-            background:
-              "#1f1f1f"
+            border: "2px solid gold",
+            borderRadius: "12px",
+            padding: "1rem",
+            marginTop: "2rem",
+            marginBottom: "2rem",
+            background: "#1f1f1f"
           }}
         >
 
@@ -182,25 +233,15 @@ function App() {
               </strong>
 
               <div>
-
-                Average Price:
-
-                {" "}
-
+                Average Price:{" "}
                 {formatCurrency(
                   itemOfTheDay.average_buyout
                 )}
-
               </div>
 
               <div>
-
-                Listings:
-
-                {" "}
-
+                Listings:{" "}
                 {itemOfTheDay.listing_count}
-
               </div>
 
             </div>
@@ -217,15 +258,18 @@ function App() {
               )
             }
           >
-
             View Analysis
-
           </button>
 
         </div>
 
       )}
-      {blizzardResults.length > 0 && (
+
+      {/* ----------------------------------------
+          Global Search Results
+      ---------------------------------------- */}
+
+      {globalSearchTerm.trim() && (
 
         <div
           style={{
@@ -234,25 +278,61 @@ function App() {
         >
 
           <h2>
-            Blizzard Results
+            Search Results for "{globalSearchTerm}"
           </h2>
 
-          {blizzardResults.map(
-            (item) => (
+          {/* Loading State */}
+
+          {isSearching && (
+
+            <p>
+              Searching Blizzard items...
+            </p>
+
+          )}
+
+          {/* Error State */}
+
+          {!isSearching && searchError && (
+
+            <p
+              style={{
+                color: "#F28B82"
+              }}
+            >
+              {searchError}
+            </p>
+
+          )}
+
+          {/* Empty State */}
+
+          {!isSearching &&
+            !searchError &&
+            blizzardResults.length === 0 && (
+
+              <p>
+                No matching items found.
+              </p>
+
+            )}
+
+          {/* Search Results */}
+
+          {!isSearching &&
+            !searchError &&
+            blizzardResults.map((item) => (
 
               <div
                 key={item.id}
                 style={{
-                  border:
-                    "1px solid gray",
-
-                  padding:
-                    "1rem",
-
-                  marginBottom:
-                    "1rem"
+                  border: "1px solid gray",
+                  padding: "1rem",
+                  marginBottom: "1rem",
+                  borderRadius: "8px"
                 }}
               >
+
                 {item.icon && (
 
                   <img
@@ -266,6 +346,7 @@ function App() {
                   />
 
                 )}
+
                 <h3>
                   {item.name}
                 </h3>
@@ -279,29 +360,22 @@ function App() {
                 </p>
 
                 <p>
-                  Quality:
-                  {" "}
-                  {item.quality}
+                  Quality: {item.quality}
                 </p>
 
                 <button
-                  onClick={() => {
-
-                    // Opens the unified market analysis page
-
+                  onClick={() =>
                     navigate(
                       `/auction/${item.id}`
-                    );
-
-                  }}
+                    )
+                  }
                 >
                   View Market Data
                 </button>
 
               </div>
 
-            )
-          )}
+            ))}
 
         </div>
 

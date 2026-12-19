@@ -15,11 +15,28 @@ import AuctionAnalysis
 import MarketExplorer
   from "./pages/MarketExplorer";
 
+import Navbar
+  from "./components/Navbar";
+
+// --------------------------------------------------
+// Application Routing
+//
+// Purpose:
+// Provides shared navigation across all
+// Azeroth Analytics pages.
+// --------------------------------------------------
+
 ReactDOM.createRoot(
   document.getElementById("root")
 ).render(
 
   <BrowserRouter>
+
+    {/* Global Navigation */}
+
+    <Navbar />
+
+    {/* Application Pages */}
 
     <Routes>
 
