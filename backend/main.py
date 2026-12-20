@@ -1214,7 +1214,7 @@ def clear_snapshots():
 
 # ==================================================
 # AZEROTH ANALYTICS
-# PHASE 1: FORECAST ACCURACY
+# FORECAST ACCURACY
 #
 # Features:
 # - Linear Regression
@@ -1418,6 +1418,159 @@ def calculate_prediction_accuracy(
         "tested_samples": tested_samples
     }
 
+# --------------------------------------------------
+# Prediction Intervals
+#
+# Purpose:
+# Estimate uncertainty using historical
+# out-of-sample prediction errors.
+#
+# Method:
+# Expanding-window backtesting.
+#
+# Each model is trained once per historical
+# window instead of once per forecast horizon.
+# --------------------------------------------------
+
+def calculate_prediction_intervals(
+    prices,
+    model_type,
+    future_predictions,
+    coverage=0.90
+):
+
+    minimum_training = (
+        10 if model_type == "neural" else 2
+    )
+
+    total_samples = len(prices)
+    forecast_horizon = len(future_predictions)
+
+    minimum_calibration = 10
+
+    # Store errors separately for each
+    # forecast horizon.
+    errors_by_horizon = [
+        [] for _ in range(forecast_horizon)
+    ]
+
+    # Train each historical window only once.
+    for training_size in range(
+        minimum_training,
+        total_samples
+    ):
+
+        x_train = np.arange(
+            training_size
+        ).reshape(-1, 1)
+
+        y_train = prices[:training_size]
+
+        model = create_prediction_model(
+            model_type
+        )
+
+        model.fit(
+            x_train,
+            y_train
+        )
+
+        # Predict every available future
+        # historical observation at once.
+        available_horizons = min(
+            forecast_horizon,
+            total_samples - training_size
+        )
+
+        future_indices = np.arange(
+            training_size,
+            training_size + available_horizons
+        ).reshape(-1, 1)
+
+        predictions = model.predict(
+            future_indices
+        )
+
+        predictions = np.maximum(
+            predictions,
+            0
+        )
+
+        for horizon_index, predicted in enumerate(
+            predictions
+        ):
+
+            actual = prices[
+                training_size + horizon_index
+            ]
+
+            if (
+                np.isfinite(predicted)
+                and np.isfinite(actual)
+                and actual >= 0
+            ):
+
+                errors_by_horizon[
+                    horizon_index
+                ].append(
+                    abs(actual - predicted)
+                )
+
+    intervals = []
+
+    # Calculate an interval for each
+    # future forecast period.
+    for index, predicted_price in enumerate(
+        future_predictions
+    ):
+
+        errors = np.sort(
+            np.asarray(
+                errors_by_horizon[index],
+                dtype=float
+            )
+        )
+
+        if (
+            len(errors) < minimum_calibration
+            or not np.isfinite(predicted_price)
+        ):
+
+            intervals.append(None)
+            continue
+
+        quantile_rank = int(
+            np.ceil(
+                (len(errors) + 1) * coverage
+            )
+        )
+
+        if quantile_rank > len(errors):
+            intervals.append(None)
+            continue
+
+        error_margin = errors[
+            quantile_rank - 1
+        ]
+
+        intervals.append({
+            "lower_buyout": max(
+                0,
+                int(
+                    np.floor(
+                        predicted_price - error_margin
+                    )
+                )
+            ),
+            "upper_buyout": int(
+                np.ceil(
+                    predicted_price + error_margin
+                )
+            )
+        })
+
+    return intervals
+
 
 # --------------------------------------------------
 # Shared Forecast Engine
@@ -1538,8 +1691,17 @@ def generate_market_forecast(
     ).reshape(-1, 1)
 
     predictions = model.predict(
-        future_points
-    )
+    future_points
+)
+
+    # Calculate 90% prediction intervals
+    # from historical out-of-sample errors.
+    prediction_intervals = calculate_prediction_intervals(
+        prices,
+        model_type,
+        predictions,
+        coverage=0.90
+)
 
     forecast = []
 
@@ -1556,10 +1718,22 @@ def generate_market_forecast(
             int(round(price))
         )
 
+        interval = prediction_intervals[i]
+
         forecast.append({
             "period": i + 1,
-            "predicted_buyout": predicted_price
-        })
+            "predicted_buyout": predicted_price,
+            "lower_buyout": (
+            interval["lower_buyout"]
+            if interval is not None
+        else None
+        ),
+        "upper_buyout": (
+        interval["upper_buyout"]
+        if interval is not None
+        else None
+        )
+    })
 
     # --------------------------------------------------
     # API Response
