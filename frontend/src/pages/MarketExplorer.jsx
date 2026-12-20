@@ -13,18 +13,24 @@ import { formatCurrency } from "../utility";
 //
 // Features:
 // - Market Pagination
-// - Item Icons
-// - Lowest Market Prices
+// - Large Item Icons
+// - Lowest Buyout Prices
 // - Listing Volume
 // - Market Analysis Navigation
 // - Item Class Filtering
 // - Item Subclass Filtering
 // - Dynamic Classification Dropdowns
+// - Market Sorting
+// - Responsive Market Cards
 // --------------------------------------------------
 
 function MarketExplorer() {
 
   const navigate = useNavigate();
+
+  // --------------------------------------------------
+  // Market State
+  // --------------------------------------------------
 
   const [items, setItems] = useState([]);
 
@@ -35,6 +41,10 @@ function MarketExplorer() {
   const [sortBy, setSortBy] = useState("name");
 
   const [minimumListings, setMinimumListings] = useState(0);
+
+  const [isLoading, setIsLoading] = useState(true);
+
+  const [loadError, setLoadError] = useState("");
 
   // --------------------------------------------------
   // Classification Filter State
@@ -64,7 +74,11 @@ function MarketExplorer() {
           "http://127.0.0.1:8000/market-classifications"
         );
 
-        setClassifications(response.data);
+        setClassifications(
+          Array.isArray(response.data)
+            ? response.data
+            : []
+        );
 
       } catch (error) {
 
@@ -91,7 +105,88 @@ function MarketExplorer() {
 
   useEffect(() => {
 
-    loadMarkets(page);
+    let cancelled = false;
+
+    const loadMarkets = async () => {
+
+      setIsLoading(true);
+      setLoadError("");
+
+      try {
+
+        const params = {
+          skip: (page - 1) * PAGE_SIZE,
+          limit: PAGE_SIZE,
+          minimum_listings: minimumListings
+        };
+
+        // ----------------------------------------------
+        // Apply Class Filter
+        // ----------------------------------------------
+
+        if (selectedClass !== "") {
+
+          params.item_class_id = Number(selectedClass);
+
+        }
+
+        // ----------------------------------------------
+        // Apply Subclass Filter
+        // ----------------------------------------------
+
+        if (selectedSubclass !== "") {
+
+          params.item_subclass_id = Number(selectedSubclass);
+
+        }
+
+        const response = await axios.get(
+          "http://127.0.0.1:8000/market-explorer",
+          { params }
+        );
+
+        if (!cancelled) {
+
+          setItems(
+            Array.isArray(response.data)
+              ? response.data
+              : []
+          );
+
+        }
+
+      } catch (error) {
+
+        if (!cancelled) {
+
+          console.error(
+            "Failed to load markets:",
+            error
+          );
+
+          setLoadError(
+            "Unable to retrieve market data."
+          );
+
+          setItems([]);
+
+        }
+
+      } finally {
+
+        if (!cancelled) {
+          setIsLoading(false);
+        }
+
+      }
+
+    };
+
+    loadMarkets();
+
+    return () => {
+      cancelled = true;
+    };
 
   }, [
     page,
@@ -99,58 +194,6 @@ function MarketExplorer() {
     selectedClass,
     selectedSubclass
   ]);
-
-  const loadMarkets = async (currentPage) => {
-
-    try {
-
-      console.time("market-load");
-
-      const params = {
-        skip: (currentPage - 1) * PAGE_SIZE,
-        limit: PAGE_SIZE,
-        minimum_listings: minimumListings
-      };
-
-      // ----------------------------------------------
-      // Apply Class Filter
-      // ----------------------------------------------
-
-      if (selectedClass !== "") {
-
-        params.item_class_id = Number(selectedClass);
-
-      }
-
-      // ----------------------------------------------
-      // Apply Subclass Filter
-      // ----------------------------------------------
-
-      if (selectedSubclass !== "") {
-
-        params.item_subclass_id = Number(selectedSubclass);
-
-      }
-
-      const response = await axios.get(
-        "http://127.0.0.1:8000/market-explorer",
-        { params }
-      );
-
-      console.timeEnd("market-load");
-
-      setItems(response.data);
-
-    } catch (error) {
-
-      console.error(
-        "Failed to load markets:",
-        error
-      );
-
-    }
-
-  };
 
   // --------------------------------------------------
   // Available Subclasses
@@ -161,104 +204,13 @@ function MarketExplorer() {
   // --------------------------------------------------
 
   const availableSubclasses = (
-    classifications.find(
-      (itemClass) =>
-        itemClass.id === Number(selectedClass)
-    )?.subclasses || []
+    selectedClass === ""
+      ? []
+      : classifications.find(
+        (itemClass) =>
+          itemClass.id === Number(selectedClass)
+      )?.subclasses || []
   );
-
-  // --------------------------------------------------
-  // Handle Class Selection
-  //
-  // Purpose:
-  // Reset subclass selection and pagination
-  // whenever the item class changes.
-  // --------------------------------------------------
-
-  const handleClassChange = (event) => {
-
-    setSelectedClass(event.target.value);
-
-    setSelectedSubclass("");
-
-    setPage(1);
-
-  };
-
-  // --------------------------------------------------
-  // Handle Subclass Selection
-  // --------------------------------------------------
-
-  const handleSubclassChange = (event) => {
-
-    setSelectedSubclass(event.target.value);
-
-    setPage(1);
-
-  };
-
-  // --------------------------------------------------
-  // Sorted Market Data
-  //
-  // Purpose:
-  // Applies frontend sorting to the
-  // filtered market data.
-  // --------------------------------------------------
-
-  const sortedItems = [...items];
-
-  switch (sortBy) {
-
-    case "price-low":
-
-      sortedItems.sort(
-        (a, b) =>
-          a.average_buyout -
-          b.average_buyout
-      );
-
-      break;
-
-    case "price-high":
-
-      sortedItems.sort(
-        (a, b) =>
-          b.average_buyout -
-          a.average_buyout
-      );
-
-      break;
-
-    case "listings-low":
-
-      sortedItems.sort(
-        (a, b) =>
-          a.listing_count -
-          b.listing_count
-      );
-
-      break;
-
-    case "listings-high":
-
-      sortedItems.sort(
-        (a, b) =>
-          b.listing_count -
-          a.listing_count
-      );
-
-      break;
-
-    default:
-
-      sortedItems.sort(
-        (a, b) =>
-          a.name.localeCompare(
-            b.name
-          )
-      );
-
-  }
 
   // --------------------------------------------------
   // Format Weapon Subclass Labels
@@ -286,295 +238,743 @@ function MarketExplorer() {
 
   };
 
+  // --------------------------------------------------
+  // Handle Class Selection
+  // --------------------------------------------------
+
+  const handleClassChange = (event) => {
+
+    setSelectedClass(event.target.value);
+
+    setSelectedSubclass("");
+
+    setPage(1);
+
+  };
+
+  // --------------------------------------------------
+  // Handle Subclass Selection
+  // --------------------------------------------------
+
+  const handleSubclassChange = (event) => {
+
+    setSelectedSubclass(event.target.value);
+
+    setPage(1);
+
+  };
+
+  // --------------------------------------------------
+  // Handle Minimum Listings
+  // --------------------------------------------------
+
+  const handleMinimumListingsChange = (event) => {
+
+    const value = Number(event.target.value);
+
+    setMinimumListings(
+      Number.isFinite(value)
+        ? Math.max(0, Math.floor(value))
+        : 0
+    );
+
+    setPage(1);
+
+  };
+
+  // --------------------------------------------------
+  // Sorted Market Data
+  //
+  // Purpose:
+  // Applies frontend sorting to the
+  // current page of filtered market data.
+  // --------------------------------------------------
+
+  const sortedItems = [...items];
+
+  switch (sortBy) {
+
+    case "price-low":
+
+      sortedItems.sort(
+        (a, b) =>
+          a.average_buyout - b.average_buyout
+      );
+
+      break;
+
+    case "price-high":
+
+      sortedItems.sort(
+        (a, b) =>
+          b.average_buyout - a.average_buyout
+      );
+
+      break;
+
+    case "listings-low":
+
+      sortedItems.sort(
+        (a, b) =>
+          a.listing_count - b.listing_count
+      );
+
+      break;
+
+    case "listings-high":
+
+      sortedItems.sort(
+        (a, b) =>
+          b.listing_count - a.listing_count
+      );
+
+      break;
+
+    default:
+
+      sortedItems.sort(
+        (a, b) =>
+          (a.name || "").localeCompare(
+            b.name || ""
+          )
+      );
+
+  }
+
+  // --------------------------------------------------
+  // Pagination State
+  // --------------------------------------------------
+
+  const hasPreviousPage = page > 1;
+
+  const hasNextPage = items.length === PAGE_SIZE;
+
+  // --------------------------------------------------
+  // Shared Filter Styling
+  // --------------------------------------------------
+
+  const filterLabelStyle = {
+    display: "flex",
+    flexDirection: "column",
+    gap: "0.6rem",
+    color: "#D6B779",
+    fontSize: "1rem",
+    fontWeight: "600",
+    flex: "1 1 190px"
+  };
+
+  const filterInputStyle = {
+    width: "100%",
+    minHeight: "46px",
+    padding: "0.7rem 0.85rem",
+    background: "#0C121B",
+    border: "1px solid #465267",
+    borderRadius: "8px",
+    color: "#F4E7C8",
+    fontSize: "1rem"
+  };
+
+  // --------------------------------------------------
+  // Market Card Styling
+  // --------------------------------------------------
+
+  const marketCardStyle = {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    flexWrap: "wrap",
+    gap: "1.5rem",
+    padding: "1.5rem",
+    marginBottom: "1rem",
+    background:
+      "linear-gradient(135deg, #141D29, #1B2635)",
+    border: "1px solid #344052",
+    borderRadius: "12px",
+    boxShadow:
+      "0 5px 18px rgba(0, 0, 0, 0.25)"
+  };
+
   return (
 
     <div
       style={{
-        padding: "2rem"
+        padding: "2rem",
+        width: "100%"
       }}
     >
 
-      <h1>
-        Market Explorer
-      </h1>
+      {/* ----------------------------------------
+          Page Heading
+      ---------------------------------------- */}
+
+      <div
+        style={{
+          marginBottom: "2rem"
+        }}
+      >
+
+        <h1
+          style={{
+            marginBottom: "0.5rem"
+          }}
+        >
+          Market Explorer
+        </h1>
+
+        <p
+          style={{
+            fontSize: "1.15rem",
+            color: "#AEB8C7"
+          }}
+        >
+          Explore WoW Forever auction markets,
+          compare prices, and discover trading
+          opportunities.
+        </p>
+
+      </div>
 
       {/* ----------------------------------------
+          Market Filters Panel
+      ---------------------------------------- */}
+
+      <section
+        style={{
+          padding: "1.5rem",
+          marginBottom: "2rem",
+          background:
+            "linear-gradient(135deg, #141D29, #1B2635)",
+          border: "1px solid #A77B35",
+          borderRadius: "12px",
+          boxShadow:
+            "0 6px 20px rgba(0, 0, 0, 0.25)"
+        }}
+      >
+
+        <h2
+          style={{
+            marginBottom: "1.5rem",
+            fontSize: "1.5rem"
+          }}
+        >
           Market Filters
+        </h2>
+
+        <div
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            gap: "1.25rem",
+            alignItems: "flex-end"
+          }}
+        >
+
+          {/* Sort By */}
+
+          <label style={filterLabelStyle}>
+
+            Sort By
+
+            <select
+              value={sortBy}
+              onChange={(event) =>
+                setSortBy(event.target.value)
+              }
+              style={filterInputStyle}
+            >
+
+              <option value="name">
+                Item Name
+              </option>
+
+              <option value="price-low">
+                Price: Low to High
+              </option>
+
+              <option value="price-high">
+                Price: High to Low
+              </option>
+
+              <option value="listings-low">
+                Listings: Low to High
+              </option>
+
+              <option value="listings-high">
+                Listings: High to Low
+              </option>
+
+            </select>
+
+          </label>
+
+          {/* Minimum Listings */}
+
+          <label style={filterLabelStyle}>
+
+            Minimum Listings
+
+            <input
+              type="number"
+              min="0"
+              step="1"
+              value={minimumListings}
+              onChange={handleMinimumListingsChange}
+              style={filterInputStyle}
+            />
+
+          </label>
+
+          {/* Item Class */}
+
+          <label style={filterLabelStyle}>
+
+            Item Class
+
+            <select
+              value={selectedClass}
+              onChange={handleClassChange}
+              style={filterInputStyle}
+            >
+
+              <option value="">
+                All Classes
+              </option>
+
+              {classifications.map(
+                (itemClass) => (
+
+                  <option
+                    key={itemClass.id}
+                    value={itemClass.id}
+                  >
+                    {itemClass.name}
+                  </option>
+
+                )
+              )}
+
+            </select>
+
+          </label>
+
+          {/* Item Subclass */}
+
+          <label style={filterLabelStyle}>
+
+            Item Subclass
+
+            <select
+              value={selectedSubclass}
+              onChange={handleSubclassChange}
+              disabled={selectedClass === ""}
+              style={{
+                ...filterInputStyle,
+                opacity: selectedClass === ""
+                  ? 0.5
+                  : 1
+              }}
+            >
+
+              <option value="">
+                All Subclasses
+              </option>
+
+              {availableSubclasses.map(
+                (subclass) => (
+
+                  <option
+                    key={subclass.id}
+                    value={subclass.id}
+                  >
+                    {formatSubclassName(subclass)}
+                  </option>
+
+                )
+              )}
+
+            </select>
+
+          </label>
+
+        </div>
+
+      </section>
+
+      {/* ----------------------------------------
+          Market Results Heading
       ---------------------------------------- */}
 
       <div
         style={{
           display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
           flexWrap: "wrap",
           gap: "1rem",
-          marginBottom: "1rem",
-          alignItems: "center"
+          marginBottom: "1.5rem"
         }}
       >
 
-        {/* Sort By */}
+        <h2
+          style={{
+            margin: 0,
+            fontSize: "1.6rem"
+          }}
+        >
+          Available Markets
+        </h2>
 
-        <label>
-
-          Sort By:
-          {" "}
-
-          <select
-            value={sortBy}
-            onChange={(event) =>
-              setSortBy(event.target.value)
-            }
-          >
-
-            <option value="name">
-              Item Name
-            </option>
-
-            <option value="price-low">
-              Price: Low to High
-            </option>
-
-            <option value="price-high">
-              Price: High to Low
-            </option>
-
-            <option value="listings-low">
-              Listings: Low to High
-            </option>
-
-            <option value="listings-high">
-              Listings: High to Low
-            </option>
-
-          </select>
-
-        </label>
-
-        {/* Minimum Listings */}
-
-        <label>
-
-          Minimum Listings:
-          {" "}
-
-          <input
-            type="number"
-            min="0"
-            value={minimumListings}
-            onChange={(event) => {
-
-              setMinimumListings(
-                Math.max(
-                  0,
-                  Number(event.target.value) || 0
-                )
-              );
-
-              setPage(1);
-
-            }}
-            style={{
-              width: "100px"
-            }}
-          />
-
-        </label>
-
-        {/* Item Class */}
-
-        <label>
-
-          Item Class:
-          {" "}
-
-          <select
-            value={selectedClass}
-            onChange={handleClassChange}
-          >
-
-            <option value="">
-              All Classes
-            </option>
-
-            {classifications.map(
-              (itemClass) => (
-
-                <option
-                  key={itemClass.id}
-                  value={itemClass.id}
-                >
-                  {itemClass.name}
-                </option>
-
-              )
-            )}
-
-          </select>
-
-        </label>
-
-        {/* Item Subclass */}
-
-        <label>
-
-          Item Subclass:
-          {" "}
-
-          <select
-            value={selectedSubclass}
-            onChange={handleSubclassChange}
-            disabled={selectedClass === ""}
-          >
-
-            <option value="">
-              All Subclasses
-            </option>
-
-            {availableSubclasses.map(
-              (subclass) => (
-
-                <option
-                  key={subclass.id}
-                  value={subclass.id}
-                >
-                  {formatSubclassName(subclass)}
-                </option>
-
-              )
-            )}
-
-          </select>
-
-        </label>
+        <span
+          style={{
+            color: "#AEB8C7",
+            fontSize: "1rem"
+          }}
+        >
+          Page {page}
+        </span>
 
       </div>
 
-      {/* Back Navigation */}
-
-      <button
-        onClick={() => navigate("/")}
-        style={{
-          marginBottom: "1rem"
-        }}
-      >
-        ← Back to Search
-      </button>
-
       {/* ----------------------------------------
-          Market Results
+          Loading State
       ---------------------------------------- */}
 
-      {sortedItems.map(
-        (item) => (
+      {isLoading && (
+
+        <p>
+          Loading market data...
+        </p>
+
+      )}
+
+      {/* ----------------------------------------
+          Error State
+      ---------------------------------------- */}
+
+      {!isLoading && loadError && (
+
+        <p
+          style={{
+            color: "#F28B82"
+          }}
+        >
+          {loadError}
+        </p>
+
+      )}
+
+      {/* ----------------------------------------
+          Empty Results
+      ---------------------------------------- */}
+
+      {!isLoading &&
+        !loadError &&
+        sortedItems.length === 0 && (
+
+          <div
+            style={{
+              padding: "2rem",
+              textAlign: "center",
+              background: "#141D29",
+              border: "1px solid #344052",
+              borderRadius: "12px"
+            }}
+          >
+
+            <h3>
+              No Markets Found
+            </h3>
+
+            <p>
+              Try adjusting your filters to
+              find more items.
+            </p>
+
+          </div>
+
+        )}
+
+      {/* ----------------------------------------
+          Market Result Cards
+      ---------------------------------------- */}
+
+      {!isLoading &&
+        !loadError &&
+        sortedItems.map((item) => (
 
           <div
             key={item.item_id}
-            style={{
-              border: "1px solid gray",
-              padding: "1rem",
-              marginBottom: "0.5rem",
-              display: "flex",
-              justifyContent: "space-between"
-            }}
+            style={marketCardStyle}
           >
+
+            {/* ------------------------------------
+                Item Information
+            ------------------------------------ */}
 
             <div
               style={{
                 display: "flex",
                 alignItems: "center",
-                gap: "1rem"
+                gap: "1.5rem",
+                flex: "2 1 300px",
+                minWidth: 0
               }}
             >
 
               {/* Item Icon */}
 
-              <img
-                src={item.icon}
-                alt={item.name}
+              {item.icon ? (
+
+                <img
+                  src={item.icon}
+                  alt={item.name}
+                  style={{
+                    width: "96px",
+                    height: "96px",
+                    flexShrink: 0,
+                    objectFit: "cover",
+                    borderRadius: "10px",
+                    border: "2px solid #A77B35",
+                    boxShadow:
+                      "0 0 12px rgba(245, 199, 106, 0.12)"
+                  }}
+                />
+
+              ) : (
+
+                <div
+                  style={{
+                    width: "96px",
+                    height: "96px",
+                    flexShrink: 0,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    background: "#0C121B",
+                    border: "2px solid #465267",
+                    borderRadius: "10px",
+                    color: "#7F8A9B",
+                    fontSize: "0.85rem"
+                  }}
+                >
+                  No Icon
+                </div>
+
+              )}
+
+              {/* Item Name and ID */}
+
+              <div
                 style={{
-                  width: "40px",
-                  height: "40px"
+                  minWidth: 0
                 }}
-              />
+              >
 
-              {/* Item Info */}
-
-              <div>
-
-                <strong>
-                  {item.name}
-                </strong>
-
-                <div>
-                  ID: {item.item_id}
+                <div
+                  style={{
+                    fontSize: "1.65rem",
+                    fontWeight: "700",
+                    color: "#F4E7C8",
+                    marginBottom: "0.5rem",
+                    overflowWrap: "anywhere"
+                  }}
+                >
+                  {item.name || `Item ${item.item_id}`}
                 </div>
 
-                <div>
-                  Average:{" "}
-                  {formatCurrency(
-                    item.average_buyout
-                  )}
+                <div
+                  style={{
+                    fontSize: "0.9rem",
+                    color: "#7F8A9B"
+                  }}
+                >
+                  Item ID: {item.item_id}
                 </div>
 
-                <div>
-                  Listings:{" "}
-                  {item.listing_count}
-                </div>
+                {item.item_class_name && (
+
+                  <div
+                    style={{
+                      marginTop: "0.4rem",
+                      fontSize: "0.9rem",
+                      color: "#D6B779"
+                    }}
+                  >
+
+                    {item.item_class_name}
+
+                    {item.item_subclass_name &&
+                      ` / ${item.item_subclass_name}`}
+
+                  </div>
+
+                )}
 
               </div>
 
             </div>
 
+            {/* ------------------------------------
+                Current Price
+            ------------------------------------ */}
+
+            <div
+              style={{
+                flex: "1 1 170px"
+              }}
+            >
+
+              <div
+                style={{
+                  fontSize: "1.1rem",
+                  color: "#AEB8C7",
+                  marginBottom: "0.5rem"
+                }}
+              >
+                Current Price
+              </div>
+
+              <div
+                style={{
+                  fontSize: "1.6rem",
+                  fontWeight: "700",
+                  color: "#F5C76A"
+                }}
+              >
+
+                {item.average_buyout != null
+                  ? formatCurrency(item.average_buyout)
+                  : "No market data"}
+
+              </div>
+
+            </div>
+
+            {/* ------------------------------------
+                Listing Volume
+            ------------------------------------ */}
+
+            <div
+              style={{
+                flex: "0.7 1 130px"
+              }}
+            >
+
+              <div
+                style={{
+                  fontSize: "1.1rem",
+                  color: "#AEB8C7",
+                  marginBottom: "0.5rem"
+                }}
+              >
+                Listings
+              </div>
+
+              <div
+                style={{
+                  fontSize: "1.6rem",
+                  fontWeight: "600",
+                  color: "#E5E7EB"
+                }}
+              >
+                {item.listing_count ?? 0}
+              </div>
+
+            </div>
+
+            {/* ------------------------------------
+                Market Navigation
+            ------------------------------------ */}
+
             <button
+              type="button"
               onClick={() =>
                 navigate(
                   `/auction/${item.item_id}`
                 )
               }
+              style={{
+                flex: "0 1 200px",
+                minHeight: "58px",
+                padding: "1rem 1.25rem",
+                fontSize: "1.1rem",
+                fontWeight: "700"
+              }}
             >
               View Market
             </button>
 
           </div>
 
-        )
-      )}
+        ))}
 
       {/* ----------------------------------------
           Pagination
       ---------------------------------------- */}
 
-      <div
-        style={{
-          marginTop: "2rem",
-          display: "flex",
-          gap: "1rem",
-          alignItems: "center"
-        }}
-      >
+      {!loadError && (
 
-        <button
-          disabled={page === 1}
-          onClick={() =>
-            setPage(page - 1)
-          }
+        <div
+          style={{
+            marginTop: "2.5rem",
+            marginBottom: "2rem",
+            display: "flex",
+            justifyContent: "center",
+            alignItems: "center",
+            flexWrap: "wrap",
+            gap: "1.5rem"
+          }}
         >
-          Previous
-        </button>
 
-        <span>
-          Page {page}
-        </span>
+          <button
+            type="button"
+            disabled={
+              isLoading || !hasPreviousPage
+            }
+            onClick={() =>
+              setPage((currentPage) =>
+                Math.max(1, currentPage - 1)
+              )
+            }
+            style={{
+              minWidth: "130px",
+              padding: "0.85rem 1rem"
+            }}
+          >
+            ← Previous
+          </button>
 
-        <button
-          onClick={() =>
-            setPage(page + 1)
-          }
-        >
-          Next
-        </button>
+          <span
+            style={{
+              color: "#F5C76A",
+              fontSize: "1.2rem",
+              fontWeight: "700"
+            }}
+          >
+            Page {page}
+          </span>
 
-      </div>
+          <button
+            type="button"
+            disabled={
+              isLoading || !hasNextPage
+            }
+            onClick={() =>
+              setPage((currentPage) =>
+                currentPage + 1
+              )
+            }
+            style={{
+              minWidth: "130px",
+              padding: "0.85rem 1rem"
+            }}
+          >
+            Next →
+          </button>
+
+        </div>
+
+      )}
 
     </div>
 
