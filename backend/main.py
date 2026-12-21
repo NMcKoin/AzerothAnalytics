@@ -1280,6 +1280,7 @@ def create_prediction_model(model_type):
             MLPRegressor(
                 hidden_layer_sizes=(20,),
                 activation="relu",
+                solver="lbfgs",
                 max_iter=1000,
                 random_state=42
             )

@@ -1,6 +1,7 @@
 annotated-doc==0.0.7
 annotated-types==0.8.0
 anyio==4.16.0
+APScheduler==3.11.3
 certifi==2026.11.20
 charset-normalizer==3.5.3
 click==8.5.1
@@ -24,5 +25,6 @@ starlette==1.10.0
 threadpoolctl==3.8.0
 typing-inspection==0.4.5
 typing_extensions==4.16.0
+tzlocal==5.4.5
 urllib3==2.8.0
 uvicorn==0.55.0
