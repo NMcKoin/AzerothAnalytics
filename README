@@ -1,98 +1,99 @@
-# Azeroth Analytics
+# ⚔️ Azeroth Analytics
 
-Azeroth Analytics is a World of Warcraft auction house analysis application that uses historical market data and machine learning to forecast item prices.
+**Explore the auction house. Understand the market. Forecast what comes next.**
 
-The application helps players explore auction house trends, compare forecasting models, and identify potential buying and selling opportunities.
+Azeroth Analytics is a World of Warcraft auction-house analysis application built with **React, FastAPI, and machine learning**. It brings historical lowest-buyout prices, market exploration, and forecasting tools together in one dashboard.
 
-## Features
+![Python](https://img.shields.io/badge/Python-Backend-3776AB?logo=python&logoColor=white) ![FastAPI](https://img.shields.io/badge/FastAPI-API-009688?logo=fastapi&logoColor=white) ![React](https://img.shields.io/badge/React-Frontend-149ECA?logo=react&logoColor=white) ![scikit-learn](https://img.shields.io/badge/scikit--learn-ML-F7931E?logo=scikitlearn&logoColor=white) ![SQLite](https://img.shields.io/badge/SQLite-Database-003B57?logo=sqlite&logoColor=white)
 
-- **Item Search:** Search for World of Warcraft items and view their market information.
-- **Market Explorer:** Browse items and filter results by item class and subclass.
-- **Auction Analysis:** View historical lowest buyout prices and market trends.
-- **Price Forecasting:** Predict future prices using three machine-learning models:
-  - Linear Regression
-  - Random Forest
-  - Neural Network
-- **Forecast Comparison:** Compare predictions, historical accuracy, and average prediction error.
-- **Prediction Intervals:** Display estimated 90% prediction intervals to help communicate forecasting uncertainty.
-- **Market Recommendations:** Generate BUY, SELL, or HOLD recommendations based on predicted price changes.
-- **Item of the Day:** Highlight an item for users to explore.
+---
 
-## Technologies Used
+## ✨ Features
 
-### Backend
-- Python
-- FastAPI
-- SQLAlchemy
-- SQLite
-- Scikit-learn
-- NumPy
-- APScheduler
+| Feature | What it does |
+| --- | --- |
+| 🔎 **Item Search** | Find items and jump into their market analysis. |
+| 🧭 **Market Explorer** | Browse and filter items by class and subclass. |
+| 📈 **Auction Analysis** | View historical lowest-buyout prices and forecast charts. |
+| 🤖 **Three Forecasting Models** | Compare Linear Regression, Random Forest, and Neural Network predictions. |
+| 🎯 **Prediction Intervals** | See estimated 90% ranges around future price predictions. |
+| 💰 **Market Recommendations** | View BUY, SELL, or HOLD signals based on forecast price changes. |
+| ⭐ **Item of the Day** | Discover a featured item and explore its market data. |
 
-### Frontend
-- React
-- JavaScript
-- Vite
-- Axios
-- Recharts
-- CSS
+## 🖥️ Application Preview
 
-### Data Source
-- Blizzard World of Warcraft API
+The application uses a World of Warcraft-inspired dark-and-gold interface with a searchable Home page, Market Explorer, and detailed Auction Analysis dashboard.
 
-## How It Works
+> **Screenshots:** Add screenshots of your Home page, Market Explorer, and Auction Analysis here to give visitors a quick tour of the application.
 
-Azeroth Analytics collects auction house data and stores historical market snapshots in a SQLite database.
+## 🧠 How Forecasting Works
 
-The backend processes these snapshots and trains machine-learning models to predict future lowest buyout prices.
+1. Auction-house data is collected and stored as historical market snapshots in SQLite.
+2. Each model trains on an item's **lowest-buyout** price history.
+3. The backend generates seven future price estimates.
+4. Historical holdout testing provides **MAPE** and a derived historical accuracy score.
+5. Historical backtesting errors are used to estimate **90% prediction intervals**.
 
-The frontend displays the results through interactive charts, market statistics, and forecast comparison cards.
+| Model | Approach |
+| --- | --- |
+| **Linear Regression** | Projects a linear trend in historical prices. |
+| **Random Forest** | Uses an ensemble of decision trees. |
+| **Neural Network** | Uses an MLP trained on scaled data. |
 
-Prediction intervals are calculated using historical forecasting errors to estimate a range of potential future prices.
+> [!NOTE]
+> Prediction intervals are **estimates**, not guarantees. The 90% target has not been independently validated as achieved coverage. Predictions and market recommendations are informational, not assured outcomes.
 
-These predictions are estimates and do not guarantee future market behavior.
+## 🛠️ Tech Stack
 
-## Running the Application
+**Backend:** Python · FastAPI · SQLAlchemy · SQLite · scikit-learn · NumPy · APScheduler  
+**Frontend:** React · JavaScript · Vite · Axios · Recharts · CSS  
+**Data:** Blizzard World of Warcraft API
 
-### Backend
+## 🚀 Run Locally
 
-Navigate to the backend directory:
+### Prerequisites
 
-    cd backend
+- Python 3.12 (project development environment)
+- Node.js and npm
+- Access to the Blizzard API and any credentials required by your local backend configuration
 
-Activate your Python virtual environment and start the FastAPI server:
+### 1. Backend
 
-    uvicorn main:app --reload
+From the project root:
 
-The backend runs at:
+```bash
+cd backend
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+uvicorn main:app --reload
+```
 
-    http://127.0.0.1:8000
+The API is served at `http://127.0.0.1:8000` by default.
 
-### Frontend
+> Configure your local API credentials and database settings as required by your backend before starting data collection. Never commit secrets to GitHub.
 
-Open another terminal and navigate to the frontend directory:
+### 2. Frontend
 
-    cd frontend
+In a second terminal, from the project root:
 
-Install dependencies:
+```bash
+cd frontend
+npm install
+npm run dev
+```
 
-    npm install
+Open the local URL shown by Vite in the terminal.
 
-Start the development server:
+## 🔮 Future Improvements
 
-    npm run dev
+- Reduce forecasting and prediction-interval computation time.
+- Collect more historical market snapshots.
+- Validate interval coverage on additional unseen data.
+- Expand market analysis tools.
 
-Open the local address displayed in the terminal to access the application.
+## 🎓 About
 
-## Future Improvements
+Developed as part of **Project & Portfolio IV** to apply full-stack development, data analysis, and machine learning to a practical project.
 
-- Improve forecasting performance and loading times.
-- Expand historical market data collection.
-- Add additional market analysis tools.
-- Improve prediction interval calibration as more data becomes available.
-
-## Project Information
-
-Developed as part of Project & Portfolio IV.
-
-Azeroth Analytics is a project focused on applying machine learning, data analysis, and full-stack development to a practical application.
+*Azeroth Analytics is an educational project and is not affiliated with or endorsed by Blizzard Entertainment.*
