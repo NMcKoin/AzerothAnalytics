@@ -24,7 +24,7 @@ Azeroth Analytics is a World of Warcraft auction-house analysis application buil
 
 The application uses a World of Warcraft-inspired dark-and-gold interface with a searchable Home page, Market Explorer, and detailed Auction Analysis dashboard.
 
-> **Screenshots:** Add screenshots of your Home page, Market Explorer, and Auction Analysis here to give visitors a quick tour of the application.
+> ![App.jsx (Home Page)](image.png) ![MarketExplorer.jsx(MarketExplorer)](image-1.png) ![AuctionAnalysis.jsx(Historical&ForecastChart)](image-2.png)
 
 ## 🧠 How Forecasting Works
 
