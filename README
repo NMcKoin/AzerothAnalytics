@@ -1,0 +1,98 @@
+# Azeroth Analytics
+
+Azeroth Analytics is a World of Warcraft auction house analysis application that uses historical market data and machine learning to forecast item prices.
+
+The application helps players explore auction house trends, compare forecasting models, and identify potential buying and selling opportunities.
+
+## Features
+
+- **Item Search:** Search for World of Warcraft items and view their market information.
+- **Market Explorer:** Browse items and filter results by item class and subclass.
+- **Auction Analysis:** View historical lowest buyout prices and market trends.
+- **Price Forecasting:** Predict future prices using three machine-learning models:
+  - Linear Regression
+  - Random Forest
+  - Neural Network
+- **Forecast Comparison:** Compare predictions, historical accuracy, and average prediction error.
+- **Prediction Intervals:** Display estimated 90% prediction intervals to help communicate forecasting uncertainty.
+- **Market Recommendations:** Generate BUY, SELL, or HOLD recommendations based on predicted price changes.
+- **Item of the Day:** Highlight an item for users to explore.
+
+## Technologies Used
+
+### Backend
+- Python
+- FastAPI
+- SQLAlchemy
+- SQLite
+- Scikit-learn
+- NumPy
+- APScheduler
+
+### Frontend
+- React
+- JavaScript
+- Vite
+- Axios
+- Recharts
+- CSS
+
+### Data Source
+- Blizzard World of Warcraft API
+
+## How It Works
+
+Azeroth Analytics collects auction house data and stores historical market snapshots in a SQLite database.
+
+The backend processes these snapshots and trains machine-learning models to predict future lowest buyout prices.
+
+The frontend displays the results through interactive charts, market statistics, and forecast comparison cards.
+
+Prediction intervals are calculated using historical forecasting errors to estimate a range of potential future prices.
+
+These predictions are estimates and do not guarantee future market behavior.
+
+## Running the Application
+
+### Backend
+
+Navigate to the backend directory:
+
+    cd backend
+
+Activate your Python virtual environment and start the FastAPI server:
+
+    uvicorn main:app --reload
+
+The backend runs at:
+
+    http://127.0.0.1:8000
+
+### Frontend
+
+Open another terminal and navigate to the frontend directory:
+
+    cd frontend
+
+Install dependencies:
+
+    npm install
+
+Start the development server:
+
+    npm run dev
+
+Open the local address displayed in the terminal to access the application.
+
+## Future Improvements
+
+- Improve forecasting performance and loading times.
+- Expand historical market data collection.
+- Add additional market analysis tools.
+- Improve prediction interval calibration as more data becomes available.
+
+## Project Information
+
+Developed as part of Project & Portfolio IV.
+
+Azeroth Analytics is a project focused on applying machine learning, data analysis, and full-stack development to a practical application.
